@@ -54,7 +54,16 @@ function preparaFoglio() {
   if (vuoto && vuoto.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(vuoto)
 
   ss.setActiveSheet(ss.getSheetByName(FOGLIO_FELPE))
-  SpreadsheetApp.getUi().alert('Foglio pronto. Ora correggi colore e taglia delle 30 felpe nella scheda "Felpe" e il prezzo in "Impostazioni".')
+  avviso('Foglio pronto. Ora correggi colore e taglia delle 30 felpe nella scheda "Felpe" e il prezzo in "Impostazioni".')
+}
+
+// messaggio a comparsa nel foglio; se lo script parte dall'editor di Apps Script finisce nel registro
+function avviso(testo) {
+  try {
+    SpreadsheetApp.getUi().alert(testo)
+  } catch (err) {
+    Logger.log(testo)
+  }
 }
 
 function intestazione(sh, titoli) {
@@ -339,12 +348,16 @@ function mandaMail(o) {
     <p style="max-width:520px;margin:14px auto 0;font-size:12px;color:#8a7a6a;text-align:center">GMI Torino · Giovani Musulmani d’Italia · gmitorino.org</p>
   </div>`
   const testo = `Prenotazione confermata\nCodice: ${o.codice}\n\n${o.felpe.map((f) => `N° ${f.n} · ${f.colore} · ${f.taglia}`).join('\n')}\nTotale: ${euro(o.totale)}\n${o.pagamento ? '\nCome pagare: ' + o.pagamento : ''}${o.contatto ? '\nDomande: ' + o.contatto : ''}\n\nGMI Torino · gmitorino.org`
-  MailApp.sendEmail({ to: o.email, subject: `Felpa GMI Torino · prenotazione ${o.codice}`, htmlBody: html, body: testo, name: 'GMI Torino' })
+  const mail = { to: o.email, subject: `Felpa GMI Torino · prenotazione ${o.codice}`, htmlBody: html, body: testo, name: 'GMI Torino' }
+  // le risposte vanno all'indirizzo di contatto (Impostazioni), non all'account che possiede il foglio
+  const rispondi = (String(o.contatto || '').match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [])[0]
+  if (rispondi) mail.replyTo = rispondi
+  MailApp.sendEmail(mail)
 }
 
 function provaMail() {
   const me = Session.getActiveUser().getEmail()
   const s = impostazioni()
   mandaMail({ codice: 'GMI-PROVA', nome: 'Prova', cognome: 'GMI', email: me, telefono: '', felpe: [{ n: 7, colore: 'Granata', taglia: 'M' }], prezzo: s.prezzo, totale: s.prezzo, pagamento: s.pagamento, contatto: s.contatto })
-  SpreadsheetApp.getUi().alert('Mail di prova mandata a ' + me)
+  avviso('Mail di prova mandata a ' + me)
 }

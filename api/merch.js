@@ -2,8 +2,8 @@
 //   GET  /api/merch -> { felpe: [{ n, colore, taglia, stato: 'libera'|'presa'|'no' }], prezzo, aperta, max, pagamento, contatto, demo? }
 //   POST /api/merch  { felpe: [n], nome, cognome, email, telefono, note } -> { ok, codice, ... } oppure { ok: false, errore }
 // Il foglio e lo script stanno in google/merch.gs (istruzioni in google/MERCH-ISTRUZIONI.md).
-// MERCH_SCRIPT_URL su Vercel = indirizzo dell'app web dello script. Finché manca, il sito mostra un'anteprima
-// con felpe di esempio e le prenotazioni non vengono salvate (demo: true).
+// L'indirizzo dell'app web dello script è in SCRIPT_URL qui sotto (o in MERCH_SCRIPT_URL su Vercel).
+// Senza indirizzo il sito mostra un'anteprima con felpe di esempio e non salva niente (demo: true).
 
 const COLORI = ['Granata', 'Nera']
 const TAGLIE = ['S', 'M', 'L', 'XL']
@@ -55,8 +55,13 @@ function tooMany(req) {
 
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 
+// app web dello script del foglio "Felpe GMI Torino" (account di Imad); MERCH_SCRIPT_URL su Vercel, se c'è, ha la precedenza
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzrXM1WZrH_QgwCQ0BBbLNFiyGZvD2IdTUkDlUQF49Jquql33LtMhu6QaiPXQ8uNIWmWw/exec'
+
 export default async function handler(req, res) {
-  const url = process.env.MERCH_SCRIPT_URL
+  // MERCH_SCRIPT_URL=demo forza l'anteprima (felpe di esempio, niente salvato)
+  const env = process.env.MERCH_SCRIPT_URL
+  const url = env === 'demo' ? '' : env || SCRIPT_URL
   try {
     if (req.method === 'GET') {
       if (!url) return send(res, 200, DEMO, 'public, s-maxage=10, stale-while-revalidate=30')

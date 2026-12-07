@@ -1,5 +1,9 @@
 # Felpe GMI Torino · come collegare il foglio Google
 
+> **Già fatto (dicembre 2026):** foglio "Felpe GMI Torino" nel Drive di Imad, script pubblicato come app web,
+> indirizzo scritto in `api/merch.js` (SCRIPT_URL). Le istruzioni qui sotto servono solo per rifarlo da capo
+> (per esempio spostarlo sull'account di GMI Torino): in quel caso cambia SCRIPT_URL o imposta MERCH_SCRIPT_URL su Vercel.
+
 La pagina **gmitorino.org/merch** mostra le 30 felpe e raccoglie le prenotazioni.
 Tutto (felpe, prenotazioni, prezzo) sta in **un foglio Google**: niente database.
 Finché il foglio non è collegato, la pagina mostra un'**anteprima** con felpe di esempio e non salva niente.
