@@ -25,6 +25,8 @@ const C = { n: 1, colore: 2, taglia: 3, stato: 4, nome: 5, telefono: 6, email: 7
 const INTESTAZIONE_FELPE = ['N°', 'Colore', 'Taglia', 'Stato', 'Nome e cognome', 'Telefono', 'Email', 'Codice ordine', 'Data', 'Pagato', 'Consegnata', 'Note']
 const INTESTAZIONE_ORDINI = ['Codice', 'Data', 'Nome', 'Cognome', 'Email', 'Telefono', 'Felpe', 'Totale', 'Note', 'Mail inviata']
 
+const MITTENTE = 'GMI Torino <merch@gmitorino.org>' // usato con Resend (dominio gmitorino.org verificato)
+
 const BORDEAUX = '#6e0b0e'
 const CREMA = '#fffceb'
 const ORO = '#c99434'
@@ -348,9 +350,25 @@ function mandaMail(o) {
     <p style="max-width:520px;margin:14px auto 0;font-size:12px;color:#8a7a6a;text-align:center">GMI Torino · Giovani Musulmani d’Italia · gmitorino.org</p>
   </div>`
   const testo = `Prenotazione confermata\nCodice: ${o.codice}\n\n${o.felpe.map((f) => `N° ${f.n} · ${f.colore} · ${f.taglia}`).join('\n')}\nTotale: ${euro(o.totale)}\n${o.pagamento ? '\nCome pagare: ' + o.pagamento : ''}${o.contatto ? '\nDomande: ' + o.contatto : ''}\n\nGMI Torino · gmitorino.org`
-  const mail = { to: o.email, subject: `Felpa GMI Torino · prenotazione ${o.codice}`, htmlBody: html, body: testo, name: 'GMI Torino' }
+  const oggetto = `Felpa GMI Torino · prenotazione ${o.codice}`
   // le risposte vanno all'indirizzo di contatto (Impostazioni), non all'account che possiede il foglio
   const rispondi = (String(o.contatto || '').match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [])[0]
+
+  // Con la chiave di Resend (Impostazioni progetto → Proprietà script → RESEND_API_KEY) la mail parte da
+  // merch@gmitorino.org, con il dominio verificato: non finisce nello spam. Senza chiave parte da questo account Google.
+  const chiave = PropertiesService.getScriptProperties().getProperty('RESEND_API_KEY')
+  if (chiave) {
+    const r = UrlFetchApp.fetch('https://api.resend.com/emails', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + chiave },
+      payload: JSON.stringify({ from: MITTENTE, to: [o.email], subject: oggetto, html, text: testo, reply_to: rispondi || undefined }),
+      muteHttpExceptions: true,
+    })
+    if (r.getResponseCode() >= 300) throw new Error('Resend ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 120))
+    return
+  }
+  const mail = { to: o.email, subject: oggetto, htmlBody: html, body: testo, name: 'GMI Torino' }
   if (rispondi) mail.replyTo = rispondi
   MailApp.sendEmail(mail)
 }

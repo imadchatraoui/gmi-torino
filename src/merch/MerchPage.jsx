@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t, usePrefs } from '../shared/prefs'
 import SiteFooter from '../shared/SiteFooter'
 import SiteHeader from '../shared/SiteHeader'
@@ -6,9 +6,32 @@ import { scrollToEl } from '../shared/smoothScroll'
 
 // gmitorino.org/merch: le 30 felpe numerate. Si sceglie il numero (ognuno ha il suo colore e la sua taglia),
 // si lasciano i dati e si prenota; si paga dopo. Felpe e prenotazioni stanno nel foglio Google (api/merch.js).
+import HoodieFlat from './HoodieFlat.jsx'
+
+// La felpa 3D (Hoodie3D.jsx, three.js) si accende quando c'è il modello in public/merch/felpa.glb:
+// fino ad allora la felpa è disegnata (HoodieFlat), con lo stesso colore e la stessa stampa.
+const MODELLO_3D = false
+const Hoodie3D = lazy(() => import('./Hoodie3D.jsx')) // three.js solo su questa pagina, dopo il resto
+
 const COLORI = {
-  Granata: { it: 'Granata', en: 'Maroon', hex: '#7a1424' },
-  Nera: { it: 'Nera', en: 'Black', hex: '#1b1718' },
+  Nera: { it: 'Nera', en: 'Black', hex: '#1b1718', pl: 'nere' },
+  Granata: { it: 'Granata', en: 'Maroon', hex: '#7a1424', pl: 'granata' },
+}
+
+// la felpa disegnata (icona dei numeri rimasti): cappuccio, maniche, tasca
+function HoodieIcon({ color }) {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <path
+        d="M24 7.5c2.6-3.3 13.4-3.3 16 0l2.2 4.4 9.4 4.2c3.9 1.8 5.6 4.6 6.4 8.7l3 15.2-7.4 2.1-4-12.6V58H14.4V29.5l-4 12.6L3 40l3-15.2c.8-4.1 2.5-6.9 6.4-8.7l9.4-4.2z"
+        fill={color}
+        stroke="var(--hood-edge)"
+        strokeWidth="1.2"
+      />
+      <path d="M25.5 11.5c3.4 5.4 9.6 5.4 13 0" fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M23 44h18l-2.5 7h-13z" fill="rgba(255,255,255,.1)" />
+    </svg>
+  )
 }
 const TAGLIE = ['S', 'M', 'L', 'XL']
 const MIE = 'gmi-merch' // le prenotazioni fatte da questo telefono (la ricevuta resta anche senza rete)
@@ -37,7 +60,7 @@ export default function MerchPage() {
   const tr = (v) => t(v, lang)
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
-  const [colore, setColore] = useState('')
+  const [colore, setColore] = useState('Nera')
   const [taglia, setTaglia] = useState('')
   const [sel, setSel] = useState([])
   const [step, setStep] = useState('choose') // choose | details | done
@@ -75,14 +98,18 @@ export default function MerchPage() {
   const max = data?.max ?? 3
   const chosen = sel.map((n) => felpe.find((f) => f.n === n)).filter(Boolean)
   const total = data?.prezzo ? data.prezzo * chosen.length : null
-  const matches = (f) => (!colore || f.colore === colore) && (!taglia || f.taglia === taglia)
+  // le felpe libere del colore scelto e, se c'è, della taglia scelta
+  const shown = useMemo(() => felpe.filter((f) => f.stato === 'libera' && f.colore === colore && (!taglia || f.taglia === taglia)), [felpe, colore, taglia])
   const freeFor = useMemo(() => {
     const count = (fn) => felpe.filter((f) => f.stato === 'libera' && fn(f)).length
     return {
-      colore: (c) => count((f) => f.colore === c && (!taglia || f.taglia === taglia)),
-      taglia: (s) => count((f) => f.taglia === s && (!colore || f.colore === colore)),
+      colore: (c) => count((f) => f.colore === c),
+      taglia: (s) => count((f) => f.taglia === s && f.colore === colore),
+      altroColore: (s) => count((f) => f.taglia === s && f.colore !== colore),
     }
-  }, [felpe, colore, taglia])
+  }, [felpe, colore])
+  const altro = Object.keys(COLORI).find((c) => c !== colore)
+  const ultimo = chosen.at(-1)
 
   const toggle = (f) => {
     if (f.stato !== 'libera') return
@@ -152,13 +179,35 @@ export default function MerchPage() {
     <>
       <SiteHeader page="merch" />
       <main id="main" tabIndex={-1} className="mc">
+        <section className="mc-stage" aria-label={tr({ it: 'La felpa in 3D', en: 'The hoodie in 3D' })}>
+          {MODELLO_3D ? (
+            <Suspense fallback={<div className="mc-3d" />}>
+              <Hoodie3D colore={ultimo?.colore ?? colore} />
+            </Suspense>
+          ) : (
+            <HoodieFlat color={COLORI[ultimo?.colore ?? colore]?.hex} />
+          )}
+          <p className="mc-stage__tag" aria-live="polite">
+            {ultimo ? (
+              <>
+                <span className="display">{pad(ultimo.n)}</span>/30 · {label(ultimo)}
+              </>
+            ) : (
+              <>
+                {tr(COLORI[colore])} · <span className="display">30</span> {tr({ it: 'numerate', en: 'numbered' })}
+              </>
+            )}
+          </p>
+          {MODELLO_3D && <p className="mc-stage__hint">{tr({ it: 'Trascina per girarla', en: 'Drag to turn it' })}</p>}
+        </section>
+
         <header className="mc-hero">
-          <p className="mc-kicker">{tr({ it: 'Merch · GMI Torino', en: 'Merch · GMI Torino' })}</p>
-          <h1 className="mc-title display">{tr({ it: 'Felpe numerate', en: 'Numbered hoodies' })}</h1>
+          <p className="mc-kicker">{tr({ it: 'Merch · edizione numerata', en: 'Merch · numbered edition' })}</p>
+          <h1 className="mc-title display">{tr({ it: 'Felpa GMI Torino', en: 'GMI Torino hoodie' })}</h1>
           <p className="mc-lede">
             {tr({
-              it: 'Trenta felpe, ognuna con il suo numero. Scegli il tuo, lascia i tuoi dati e prenotala: la paghi dopo.',
-              en: 'Thirty hoodies, each with its own number. Pick yours, leave your details and book it: you pay later.',
+              it: 'Ne esistono 30, numerate da 01 a 30. Ogni numero ha il suo colore e la sua taglia: quando qualcuno lo prende, non torna più.',
+              en: 'There are 30 of them, numbered 01 to 30. Each number has its own colour and size: once someone takes it, it is gone.',
             })}
           </p>
           <div className="mc-facts">
@@ -167,12 +216,12 @@ export default function MerchPage() {
               <strong>{data?.prezzo ? euro(data.prezzo) : tr({ it: 'In arrivo', en: 'Coming soon' })}</strong>
             </p>
             <p>
-              <span>{tr({ it: 'Libere', en: 'Available' })}</span>
+              <span>{tr({ it: 'Rimaste', en: 'Left' })}</span>
               <strong>{data ? `${free} / ${felpe.length}` : '…'}</strong>
             </p>
             <p>
-              <span>{tr({ it: 'Taglie', en: 'Sizes' })}</span>
-              <strong>S · M · L · XL</strong>
+              <span>{tr({ it: 'Si paga', en: 'You pay' })}</span>
+              <strong>{tr({ it: 'Alla consegna', en: 'On delivery' })}</strong>
             </p>
           </div>
         </header>
@@ -180,8 +229,8 @@ export default function MerchPage() {
         {data?.demo && (
           <p className="mc-demo" role="note">
             {tr({
-              it: 'Anteprima: il foglio Google non è ancora collegato. Felpe di esempio, le prenotazioni non vengono salvate.',
-              en: 'Preview: the Google Sheet is not connected yet. Sample hoodies, bookings are not saved.',
+              it: 'Anteprima: il foglio Google non è collegato. Felpe di esempio, le prenotazioni non vengono salvate.',
+              en: 'Preview: the Google Sheet is not connected. Sample hoodies, bookings are not saved.',
             })}
           </p>
         )}
@@ -208,69 +257,35 @@ export default function MerchPage() {
           </section>
         )}
 
-        {/* foto: per ora riquadri bianchi, in attesa delle foto vere */}
-        <section className="mc-photos" aria-label={tr({ it: 'I due colori', en: 'The two colours' })}>
-          {Object.entries(COLORI).map(([k, c]) => (
-            <figure key={k} className="mc-photo">
-              <div className="mc-photo__img" role="img" aria-label={tr({ it: `Foto della felpa ${c.it.toLowerCase()} in arrivo`, en: `${c.en} hoodie photo coming soon` })}>
-                <span>{tr({ it: 'Foto in arrivo', en: 'Photo coming soon' })}</span>
-              </div>
-              <figcaption>
-                <i style={{ background: c.hex }} aria-hidden="true" />
-                {tr(c)}
-              </figcaption>
-            </figure>
-          ))}
-        </section>
-
-        <ol className="mc-steps">
-          <li>
-            <span>1</span>
-            {tr({ it: 'Scegli il numero', en: 'Pick a number' })}
-          </li>
-          <li>
-            <span>2</span>
-            {tr({ it: 'Lascia i tuoi dati', en: 'Leave your details' })}
-          </li>
-          <li>
-            <span>3</span>
-            {tr({ it: 'Paghi alla consegna', en: 'Pay on delivery' })}
-          </li>
-        </ol>
-
         {step !== 'done' && (
           <section id="scegli" className="mc-choose" aria-labelledby="mc-choose-title">
-            <h2 id="mc-choose-title" className="mc-h2">
+            <h2 id="mc-choose-title" className="sr-only">
               {tr({ it: 'Scegli la tua felpa', en: 'Choose your hoodie' })}
             </h2>
 
-            <div className="mc-filters">
-              <div className="mc-chips" role="group" aria-label={tr({ it: 'Colore', en: 'Colour' })}>
-                <button type="button" aria-pressed={!colore} onClick={() => setColore('')}>
-                  {tr({ it: 'Tutti i colori', en: 'All colours' })}
+            <div className="mc-pick" role="radiogroup" aria-label={tr({ it: 'Colore', en: 'Colour' })}>
+              {Object.entries(COLORI).map(([k, c]) => (
+                <button key={k} type="button" role="radio" aria-checked={colore === k} onClick={() => setColore(k)}>
+                  <i style={{ background: c.hex }} aria-hidden="true" />
+                  <span>{tr(c)}</span>
+                  <small>{data ? freeFor.colore(k) : ''}</small>
                 </button>
-                {Object.entries(COLORI).map(([k, c]) => (
-                  <button key={k} type="button" aria-pressed={colore === k} onClick={() => setColore(colore === k ? '' : k)}>
-                    <i style={{ background: c.hex }} aria-hidden="true" />
-                    {tr(c)}
-                    <small>{freeFor.colore(k)}</small>
-                  </button>
-                ))}
-              </div>
-              <div className="mc-chips" role="group" aria-label={tr({ it: 'Taglia', en: 'Size' })}>
-                <button type="button" aria-pressed={!taglia} onClick={() => setTaglia('')}>
-                  {tr({ it: 'Tutte le taglie', en: 'All sizes' })}
-                </button>
-                {TAGLIE.map((s) => (
-                  <button key={s} type="button" aria-pressed={taglia === s} onClick={() => setTaglia(taglia === s ? '' : s)}>
-                    {s}
-                    <small>{freeFor.taglia(s)}</small>
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
 
-            {!data && !error && <div className="mc-grid mc-grid--loading" aria-hidden="true" />}
+            <div className="mc-pick mc-pick--size" role="radiogroup" aria-label={tr({ it: 'Taglia', en: 'Size' })}>
+              {TAGLIE.map((s) => {
+                const n = data ? freeFor.taglia(s) : null
+                return (
+                  <button key={s} type="button" role="radio" aria-checked={taglia === s} className={n === 0 ? 'is-empty' : ''} onClick={() => setTaglia(taglia === s ? '' : s)}>
+                    <span>{s}</span>
+                    <small>{n ?? ''}</small>
+                  </button>
+                )
+              })}
+            </div>
+
+            {!data && !error && <div className="mc-left mc-left--loading" aria-hidden="true" />}
             {error && !data && (
               <p className="mc-msg">
                 {tr({ it: 'Non riusciamo a caricare le felpe. Riprova fra poco.', en: 'We cannot load the hoodies. Please try again shortly.' })}{' '}
@@ -282,54 +297,52 @@ export default function MerchPage() {
 
             {data && (
               <>
-                <ul className="mc-grid" aria-label={tr({ it: 'Le 30 felpe', en: 'The 30 hoodies' })}>
-                  {felpe.map((f) => {
-                    const taken = f.stato !== 'libera'
-                    const on = sel.includes(f.n)
-                    const dim = !matches(f)
-                    const state = f.stato === 'presa' ? tr({ it: 'presa', en: 'taken' }) : f.stato === 'no' ? tr({ it: 'non disponibile', en: 'not available' }) : on ? tr({ it: 'scelta', en: 'selected' }) : tr({ it: 'libera', en: 'available' })
-                    return (
-                      <li key={f.n}>
-                        <button
-                          type="button"
-                          className={`mc-tile${taken ? ' is-taken' : ''}${on ? ' is-on' : ''}${dim ? ' is-dim' : ''}`}
-                          style={{ '--c': COLORI[f.colore]?.hex ?? 'transparent' }}
-                          aria-pressed={on}
-                          aria-disabled={taken || undefined}
-                          aria-label={`${tr({ it: 'Felpa numero', en: 'Hoodie number' })} ${f.n}, ${label(f)}, ${state}`}
-                          onClick={() => toggle(f)}
-                        >
-                          <span className="mc-tile__n display">{pad(f.n)}</span>
-                          <span className="mc-tile__meta">
-                            {f.stato === 'no' ? (
-                              '—'
-                            ) : (
-                              <>
-                                {on ? <b aria-hidden="true">✓</b> : <i aria-hidden="true" />}
-                                {f.taglia}
-                              </>
-                            )}
-                          </span>
-                          {f.stato === 'presa' && <span className="mc-tile__bar" aria-hidden="true" />}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <p className="mc-legend">
-                  <span>
-                    <i className="lg-free" aria-hidden="true" />
-                    {tr({ it: 'Libera', en: 'Available' })}
-                  </span>
-                  <span>
-                    <i className="lg-on" aria-hidden="true" />
-                    {tr({ it: 'Scelta da te', en: 'Your pick' })}
-                  </span>
-                  <span>
-                    <i className="lg-taken" aria-hidden="true" />
-                    {tr({ it: 'Già presa', en: 'Taken' })}
-                  </span>
+                <p className="mc-left__head">
+                  {shown.length
+                    ? tr({
+                        it: `${shown.length === 1 ? 'Rimane' : 'Rimangono'} ${shown.length} ${shown.length === 1 ? `felpa ${COLORI[colore].it.toLowerCase()}` : `felpe ${COLORI[colore].pl}`}${taglia ? ` in taglia ${taglia}` : ''}`,
+                        en: `${shown.length} ${COLORI[colore].en.toLowerCase()} ${shown.length === 1 ? 'hoodie' : 'hoodies'} left${taglia ? ` in size ${taglia}` : ''}`,
+                      })
+                    : tr({
+                        it: `Nessuna felpa ${COLORI[colore].it.toLowerCase()}${taglia ? ` in taglia ${taglia}` : ''}.`,
+                        en: `No ${COLORI[colore].en.toLowerCase()} hoodie${taglia ? ` in size ${taglia}` : ''}.`,
+                      })}
                 </p>
+                {shown.length > 0 ? (
+                  <ul className="mc-left">
+                    {shown.map((f) => {
+                      const on = sel.includes(f.n)
+                      return (
+                        <li key={f.n}>
+                          <button
+                            type="button"
+                            className={`mc-hood${on ? ' is-on' : ''}`}
+                            aria-pressed={on}
+                            aria-label={`${tr({ it: 'Felpa numero', en: 'Hoodie number' })} ${f.n} ${tr({ it: 'di 30', en: 'of 30' })}, ${label(f)}`}
+                            onClick={() => toggle(f)}
+                          >
+                            <HoodieIcon color={COLORI[f.colore]?.hex} />
+                            <span className="mc-hood__n">
+                              <b className="display">{pad(f.n)}</b>/30
+                            </span>
+                            {!taglia && <small>{f.taglia}</small>}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : (
+                  taglia &&
+                  freeFor.altroColore(taglia) > 0 && (
+                    <button type="button" className="mc-link mc-switch" onClick={() => setColore(altro)}>
+                      {tr({
+                        it: `In taglia ${taglia} ne ${freeFor.altroColore(taglia) === 1 ? 'resta 1' : `restano ${freeFor.altroColore(taglia)}`} ${freeFor.altroColore(taglia) === 1 ? COLORI[altro].it.toLowerCase() : COLORI[altro].pl}`,
+                        en: `${freeFor.altroColore(taglia)} ${COLORI[altro].en.toLowerCase()} left in size ${taglia}`,
+                      })}{' '}
+                      →
+                    </button>
+                  )
+                )}
                 {!data.aperta && (
                   <p className="mc-msg">{tr({ it: 'Le prenotazioni sono chiuse in questo momento.', en: 'Bookings are closed right now.' })}</p>
                 )}
@@ -340,6 +353,58 @@ export default function MerchPage() {
                 {msg}
               </p>
             )}
+          </section>
+        )}
+
+        {/* le 30 felpe tutte insieme: si vede subito che sono poche e numerate, e quali sono già andate */}
+        {data && step !== 'done' && (
+          <section className="mc-ledger" aria-labelledby="mc-ledger-title">
+            <div className="mc-ledger__head">
+              <h2 id="mc-ledger-title" className="mc-label">
+                {tr({ it: 'Le 30 felpe', en: 'The 30 hoodies' })}
+              </h2>
+              <p>{tr({ it: `${felpe.length - free} già prese`, en: `${felpe.length - free} already taken` })}</p>
+            </div>
+            <ol className="mc-ledger__grid">
+              {felpe.map((f) => {
+                const taken = f.stato !== 'libera'
+                const on = sel.includes(f.n)
+                return (
+                  <li key={f.n}>
+                    <button
+                      type="button"
+                      className={`mc-cell${taken ? ' is-taken' : ''}${on ? ' is-on' : ''}`}
+                      style={{ '--c': COLORI[f.colore]?.hex ?? 'transparent' }}
+                      aria-disabled={taken || undefined}
+                      aria-pressed={on}
+                      aria-label={`${f.n}, ${label(f)}, ${taken ? tr({ it: 'già presa', en: 'taken' }) : on ? tr({ it: 'scelta', en: 'selected' }) : tr({ it: 'libera', en: 'available' })}`}
+                      onClick={() => {
+                        if (taken) return
+                        setColore(f.colore)
+                        setTaglia(f.taglia)
+                        toggle(f)
+                      }}
+                    >
+                      {pad(f.n)}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+            <p className="mc-legend">
+              <span>
+                <i className="lg-free" aria-hidden="true" />
+                {tr({ it: 'Libera', en: 'Available' })}
+              </span>
+              <span>
+                <i className="lg-on" aria-hidden="true" />
+                {tr({ it: 'Scelta da te', en: 'Your pick' })}
+              </span>
+              <span>
+                <i className="lg-taken" aria-hidden="true" />
+                {tr({ it: 'Già presa', en: 'Taken' })}
+              </span>
+            </p>
           </section>
         )}
 

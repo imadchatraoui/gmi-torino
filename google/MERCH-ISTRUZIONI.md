@@ -76,3 +76,26 @@ Se una mail non parte, la prenotazione è salvata lo stesso: nella scheda **Ordi
 Per ora **/merch** non compare su Google e non è collegata dalla home. Quando volete renderla pubblica:
 togliere `noindex` da `merch/index.html` e `Disallow: /merch/` da `src/data/seo.js`, e aggiungere un link dalla home.
 Per usare **merch.gmitorino.org**: aggiungere il dominio su Vercel (Settings → Domains) con un record CNAME dal registrar, e un rimando a /merch.
+
+## Mail da merch@gmitorino.org (Resend)
+
+Le ricevute mandate dal Gmail personale finiscono spesso nello spam. Con **Resend** (gratis fino a 100 mail al giorno)
+partono da **merch@gmitorino.org**, con il dominio verificato. Il codice è già pronto in `google/merch.gs`:
+basta la chiave.
+
+1. **resend.com → Sign up** (conviene l'account Google di GMI Torino).
+2. **Domains → Add domain** → `gmitorino.org` (regione: Ireland, eu-west-1).
+3. Resend mostra 3–4 record DNS (MX e TXT su `send`, TXT su `resend._domainkey`, e consiglia `_dmarc`).
+   I DNS di gmitorino.org sono su **Spaceship** (launch1/launch2.spaceship.net):
+   Spaceship → gmitorino.org → **Advanced DNS** → aggiungi i record **copiandoli esattamente** da Resend.
+   Non toccare i record che portano il sito su Vercel.
+4. In Resend premi **Verify**: di solito in pochi minuti diventa *Verified*.
+5. **API Keys → Create API key** (permesso *Sending access*, dominio gmitorino.org) → copia la chiave.
+6. Apps Script del foglio → **Impostazioni progetto** (rotellina) → **Proprietà script** → *Aggiungi proprietà*:
+   nome `RESEND_API_KEY`, valore = la chiave. Salva. (La chiave sta solo lì: mai nel codice del sito.)
+7. Incolla in Apps Script la versione aggiornata di `google/merch.gs`, salva, esegui una volta **provaMail**
+   (Google chiede di autorizzare le "richieste esterne": consenti) e poi
+   **Esegui il deployment → Gestisci deployment → matita → Nuova versione → Esegui il deployment**.
+
+Da quel momento le ricevute partono da `GMI Torino <merch@gmitorino.org>`; le risposte vanno all'indirizzo
+di contatto scritto in Impostazioni. Senza chiave lo script continua a mandarle dal Gmail del foglio.
