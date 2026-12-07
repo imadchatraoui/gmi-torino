@@ -26,6 +26,11 @@ export const STORAGE = [
     kind: { it: 'Preferenza', en: 'Preference' },
   },
   {
+    key: 'gmi-merch',
+    what: { it: 'Le felpe che hai prenotato da questo telefono (codice e numeri), per rivedere la ricevuta.', en: 'The hoodies you booked from this phone (code and numbers), to see the receipt again.' },
+    kind: { it: 'Funzione', en: 'Feature' },
+  },
+  {
     key: 'gmi-menu-svelato',
     what: { it: 'Il menu del pranzo, dopo che è stato svelato, per riaprirlo anche senza rete.', en: 'The lunch menu, once revealed, to open it again without a connection.' },
     kind: { it: 'Funzione', en: 'Feature' },
@@ -72,6 +77,18 @@ export const PRIVACY = {
           p: {
             it: 'Statistiche: contiamo le visite in forma anonima con Vercel Web Analytics, che non usa cookie e non permette di riconoscerti. Non vendiamo né cediamo dati a nessuno, non facciamo profilazione e non usiamo pubblicità.',
             en: 'Statistics: we count visits anonymously with Vercel Web Analytics, which uses no cookies and cannot identify you. We do not sell or share data with anyone, we do no profiling and we use no advertising.',
+          },
+        },
+      ],
+    },
+    {
+      id: 'merch',
+      h: { it: 'Prenotazione delle felpe', en: 'Hoodie bookings' },
+      blocks: [
+        {
+          p: {
+            it: 'Se prenoti una felpa su gmitorino.org/merch ci lasci nome, cognome, email e, se vuoi, telefono e note. Li usiamo solo per questa prenotazione: mandarti la ricevuta via email e accordarci su pagamento e consegna. Sono salvati in un foglio Google di GMI Torino, che vede solo chi organizza la vendita, e li teniamo solo per il tempo necessario a completarla. Base giuridica: la tua richiesta di prenotazione (art. 6.1.b GDPR). Per vederli, correggerli o cancellarli scrivi a gmitorino@gmail.com.',
+            en: 'If you book a hoodie on gmitorino.org/merch you give us your name, surname, email and, if you wish, phone and notes. We use them only for this booking: to email you the receipt and to arrange payment and delivery. They are stored in a GMI Torino Google Sheet, seen only by those running the sale, and kept only as long as needed to complete it. Legal basis: your booking request (Art. 6(1)(b) GDPR). To see, correct or delete them, write to gmitorino@gmail.com.',
           },
         },
       ],

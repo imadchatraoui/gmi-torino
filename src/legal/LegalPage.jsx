@@ -34,7 +34,7 @@ export default function LegalPage({ page }) {
           </p>
         </header>
         {doc.sections.map((s) => (
-          <section key={s.h.it} className="legal__sec">
+          <section key={s.h.it} id={s.id} className="legal__sec">
             <h2>{tr(s.h)}</h2>
             {s.blocks.map((b, i) =>
               b.p ? (

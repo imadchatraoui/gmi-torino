@@ -6,6 +6,7 @@ import menuHandler from './api/menu.js'
 import settingsHandler from './api/settings.js'
 import adminHandler from './api/admin.js'
 import corpoHandler from './api/corposunnah.js'
+import merchHandler from './api/merch.js'
 import { EVENTS } from './src/data/events.js'
 import { eventIcs } from './src/data/ics.js'
 import { eventJsonLd, organizationJsonLd, robotsTxt, sitemapXml } from './src/data/seo.js'
@@ -45,7 +46,7 @@ function devLikes() {
     }
     return null
   }
-  const handlers = { '/api/likes': likesHandler, '/api/menu': menuHandler, '/api/settings': settingsHandler, '/api/admin': adminHandler, '/api/corposunnah': corpoHandler }
+  const handlers = { '/api/likes': likesHandler, '/api/menu': menuHandler, '/api/settings': settingsHandler, '/api/admin': adminHandler, '/api/corposunnah': corpoHandler, '/api/merch': merchHandler }
   const middleware = (req, res, next) => {
     const route = Object.keys(handlers).find((r) => req.url === r || req.url.startsWith(`${r}?`))
     if (!route) return next()
@@ -139,6 +140,7 @@ export default defineConfig({
         corposunnah: resolve(import.meta.dirname, 'corposunnah/index.html'),
         reading: resolve(import.meta.dirname, 'reading/index.html'),
         programma: resolve(import.meta.dirname, 'programma/index.html'),
+        merch: resolve(import.meta.dirname, 'merch/index.html'),
         notFound: resolve(import.meta.dirname, '404.html'),
       },
     },

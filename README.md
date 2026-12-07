@@ -14,6 +14,7 @@ vale solo per le cose dell'evento: la sua scheda in home, `/menu` e `/corposunna
 | `/` | `index.html` → `src/home/` | "Prossimamente, in sha Allah", eventi, Chi siamo e Archivio (lavori in corso), contatti |
 | `/menu` | `menu/index.html` → `src/menu/` | il menu del pranzo: segreto fino all'ora scelta, poi i poke si aprono con lo scroll |
 | `/corposunnah` | `corposunnah/index.html` → `src/corposunnah/` | anteprima del menu per Oumaima di Corpo e Sunnah: il link si apre 3 volte (noindex) |
+| `/merch` | `merch/index.html` → `src/merch/` | felpe numerate: scelta del numero, prenotazione, ricevuta; dati nel foglio Google (noindex) |
 | `/admin` | `admin/index.html` → `src/admin/` | pannello di gestione (password) |
 | `/privacy` | `privacy/index.html` → `src/legal/` | privacy e cookie |
 | `/design` | `design/index.html` → `src/design/` | guida all'identità (noindex) |
@@ -29,6 +30,7 @@ iscrizioni aperte/chiuse, piatti e ingredienti del menu, testi dell'evento, sezi
 
 - `api/menu.js` — consegna il menu solo dall'ora scelta (o con `?chiave=…` per chi organizza).
 - `api/corposunnah.js` — il menu per `/corposunnah`, al massimo 3 aperture (`OPENS`).
+- `api/merch.js` — ponte tra /merch e il foglio Google delle felpe (`google/merch.gs`, istruzioni in `google/MERCH-ISTRUZIONI.md`); senza `MERCH_SCRIPT_URL` mostra un'anteprima.
 - `api/likes.js` — mi piace condivisi, con limite di richieste.
 - `api/settings.js` — impostazioni pubbliche lette dal sito; `api/admin.js` — il pannello.
 - `server/store.js` — Redis e impostazioni; `server/menu-data.js` — i piatti (mai nel codice del sito).
