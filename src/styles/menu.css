@@ -685,6 +685,33 @@
   }
 }
 
+/* telefono in orizzontale: bowl a sinistra e lista a destra (come sul computer), così la bowl non diventa un puntino */
+@media (min-width: 560px) and (max-width: 859px) and (max-height: 500px) {
+  .poke__sticky {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0 24px;
+  }
+  .poke__head {
+    grid-column: 1 / -1;
+  }
+  .poke__stage {
+    grid-row: 2;
+    margin: 4px 0 0;
+    padding-bottom: 46px; /* sotto la bowl c'è posto per «Scorri per aprire», come in verticale */
+  }
+  /* (poke-art.css arriva dopo questo file: serve un selettore più preciso del suo) */
+  .poke__sticky .poke__stage .poke-art,
+  .poke__sticky .poke__stage .poke-media {
+    bottom: 46px;
+  }
+  .poke__list {
+    grid-row: 2;
+    align-self: center;
+  }
+}
+
 /* ---------- chiusura ---------- */
 .menu-end {
   max-width: 40em;
