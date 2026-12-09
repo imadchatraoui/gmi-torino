@@ -21,6 +21,16 @@ const COLORI = {
   Granata: { it: 'Granata', en: 'Maroon', hex: '#7a1424', pl: 'granata', one: 'granata' },
 }
 const ORDINE_TAGLIE = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+// «Come pagare» arriva dal foglio (Impostazioni), scritto in italiano. In inglese la frase di partenza ha la sua
+// traduzione qui; un testo diverso scritto nel foglio resta in italiano, segnato come tale per i lettori di schermo.
+const PAGAMENTO_EN = {
+  'Paghi alla consegna, in contanti o con Satispay.': 'You pay on delivery, in cash or with Satispay.',
+  'Paghi alla consegna.': 'You pay on delivery.',
+}
+function Pagamento({ testo, lang }) {
+  if (lang !== 'en') return testo
+  return PAGAMENTO_EN[testo.trim()] || <span lang="it">{testo}</span>
+}
 const BLOCCO = 5 * 60 // secondi per completare la prenotazione (lo decide lo script: arriva con i dati)
 const MIE = 'gmi-merch' // le prenotazioni fatte da questo telefono (la ricevuta resta anche senza rete)
 const TOKEN = 'gmi-merch-token' // chi sei per il blocco del numero (solo per questa visita)
@@ -991,7 +1001,11 @@ export default function MerchPage() {
                   <button type="button" className="mc-btn mc-btn--ghost" onClick={backToChoose}>
                     {tr({ it: 'Indietro', en: 'Back' })}
                   </button>
-                  {data?.pagamento && <p className="mc-cta__note">{data.pagamento}</p>}
+                  {data?.pagamento && (
+                    <p className="mc-cta__note">
+                      <Pagamento testo={data.pagamento} lang={lang} />
+                    </p>
+                  )}
                 </form>
               </section>
             )}
@@ -1031,7 +1045,7 @@ export default function MerchPage() {
                 {receipt.pagamento && (
                   <p className="mc-receipt__pay">
                     <strong>{tr({ it: 'Come pagare', en: 'How to pay' })}</strong>
-                    {receipt.pagamento}
+                    <Pagamento testo={receipt.pagamento} lang={lang} />
                   </p>
                 )}
                 <p className="mc-cta__note">
@@ -1099,7 +1113,7 @@ export default function MerchPage() {
                     })}
                   </li>
                   <li>{tr({ it: 'Ti arriva la mail con il codice della prenotazione.', en: 'You receive an email with your booking code.' })}</li>
-                  <li>{data?.pagamento || tr({ it: 'Paghi alla consegna.', en: 'You pay on delivery.' })}</li>
+                  <li>{data?.pagamento ? <Pagamento testo={data.pagamento} lang={lang} /> : tr({ it: 'Paghi alla consegna.', en: 'You pay on delivery.' })}</li>
                 </ol>
               </details>
               {data?.contatto && (
