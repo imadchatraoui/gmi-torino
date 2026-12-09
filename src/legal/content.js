@@ -12,7 +12,7 @@ export const STORAGE = [
   },
   {
     key: 'gmi-liked, gmi-likes-local',
-    what: { it: 'I poke a cui hai messo "mi piace", per ricordarli su questo telefono.', en: 'The poke bowls you liked, to remember them on this phone.' },
+    what: { it: 'I poke a cui hai messo “mi piace”, per ricordarli su questo telefono.', en: 'The poke bowls you liked, to remember them on this phone.' },
     kind: { it: 'Funzione', en: 'Feature' },
   },
   {
@@ -54,7 +54,7 @@ export const PRIVACY = {
   kicker: { it: 'Note legali', en: 'Legal' },
   title: { it: 'Privacy e cookie', en: 'Privacy and cookies' },
   intro: {
-    it: 'In breve: questo sito non ti profila e non mostra pubblicità. Salva sul tuo telefono solo le scelte che fai (tema, lingua, "mi piace"), una copia delle pagine per aprirle senza rete e, se entri nella pagina delle felpe, un cookie tecnico con la password.',
+    it: 'In breve: questo sito non ti profila e non mostra pubblicità. Salva sul tuo telefono solo le scelte che fai (tema, lingua, “mi piace”), una copia delle pagine per aprirle senza rete e, se entri nella pagina delle felpe, un cookie tecnico con la password.',
     en: 'In short: this site does not profile you and shows no ads. It only saves on your phone the choices you make (theme, language, likes), a copy of the pages to open them offline and, if you enter the hoodie page, a technical cookie with the password.',
   },
   sections: [
@@ -68,7 +68,7 @@ export const PRIVACY = {
               en: 'Browsing. Like every website, the hosting service (Vercel) keeps technical visit data for a few days (IP address, browser, page, time) to run the site and protect it from abuse. Legal basis: legitimate interest (Art. 6(1)(f) GDPR).',
             },
             {
-              it: '"Mi piace" sul menu. Il numero dei "mi piace" è anonimo. Per evitare che qualcuno li gonfi, il server usa per circa un minuto un’impronta non reversibile del tuo indirizzo IP, che non viene collegata a te. Base giuridica: legittimo interesse.',
+              it: '“Mi piace” sul menu. Il numero dei “mi piace” è anonimo. Per evitare che qualcuno li gonfi, il server usa per circa un minuto un’impronta non reversibile del tuo indirizzo IP, che non viene collegata a te. Base giuridica: legittimo interesse.',
               en: 'Likes on the menu. Like counts are anonymous. To stop anyone inflating them, the server uses an irreversible fingerprint of your IP address for about a minute, which is not linked to you. Legal basis: legitimate interest.',
             },
             {
