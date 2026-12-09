@@ -2,7 +2,7 @@
 // Blocchi: { p } paragrafo, { list: [...] } elenco, { storage: true } tabella della memoria del browser.
 // Nei testi, {email} diventa il link all'email di GMI Torino.
 
-export const UPDATED = { it: '18 ottobre 2026', en: '18 October 2026' }
+export const UPDATED = { it: '9 dicembre 2026', en: '9 December 2026' }
 
 export const STORAGE = [
   {
@@ -26,6 +26,14 @@ export const STORAGE = [
     kind: { it: 'Preferenza', en: 'Preference' },
   },
   {
+    key: 'gmi_merch (cookie)',
+    what: {
+      it: 'Solo se entri nella pagina delle felpe: la password, per 30 giorni, così non devi riscriverla. La pagina non può leggerla e va solo al nostro server.',
+      en: 'Only if you enter the hoodie page: the password, for 30 days, so you do not have to type it again. The page cannot read it and it only goes to our server.',
+    },
+    kind: { it: 'Tecnico', en: 'Technical' },
+  },
+  {
     key: 'gmi-merch',
     what: { it: 'Le felpe che hai prenotato da questo telefono (codice e numeri), per rivedere la ricevuta.', en: 'The hoodies you booked from this phone (code and numbers), to see the receipt again.' },
     kind: { it: 'Funzione', en: 'Feature' },
@@ -46,8 +54,8 @@ export const PRIVACY = {
   kicker: { it: 'Note legali', en: 'Legal' },
   title: { it: 'Privacy e cookie', en: 'Privacy and cookies' },
   intro: {
-    it: 'In breve: questo sito non usa cookie, non ti profila e non mostra pubblicità. Salva sul tuo telefono solo le scelte che fai (tema, lingua, "mi piace") e una copia delle pagine per aprirle senza rete.',
-    en: 'In short: this site uses no cookies, does not profile you and shows no ads. It only saves on your phone the choices you make (theme, language, likes) and a copy of the pages to open them offline.',
+    it: 'In breve: questo sito non ti profila e non mostra pubblicità. Salva sul tuo telefono solo le scelte che fai (tema, lingua, "mi piace"), una copia delle pagine per aprirle senza rete e, se entri nella pagina delle felpe, un cookie tecnico con la password.',
+    en: 'In short: this site does not profile you and shows no ads. It only saves on your phone the choices you make (theme, language, likes), a copy of the pages to open them offline and, if you enter the hoodie page, a technical cookie with the password.',
   },
   sections: [
     {
@@ -87,8 +95,8 @@ export const PRIVACY = {
       blocks: [
         {
           p: {
-            it: 'Se prenoti una felpa su gmitorino.org/merch ci lasci nome, cognome, email e, se vuoi, telefono e note. Li usiamo solo per questa prenotazione: mandarti la ricevuta via email e accordarci su pagamento e consegna. Sono salvati in un foglio Google di GMI Torino, che vede solo chi organizza la vendita, e li teniamo solo per il tempo necessario a completarla. Base giuridica: la tua richiesta di prenotazione (art. 6.1.b GDPR). Per vederli, correggerli o cancellarli scrivi a gmitorino@gmail.com.',
-            en: 'If you book a hoodie on gmitorino.org/merch you give us your name, surname, email and, if you wish, phone and notes. We use them only for this booking: to email you the receipt and to arrange payment and delivery. They are stored in a GMI Torino Google Sheet, seen only by those running the sale, and kept only as long as needed to complete it. Legal basis: your booking request (Art. 6(1)(b) GDPR). To see, correct or delete them, write to gmitorino@gmail.com.',
+            it: 'Se prenoti una felpa su gmitorino.org/merch ci lasci nome, cognome, email e, se vuoi, telefono e note. Li usiamo solo per questa prenotazione: mandarti la ricevuta via email e accordarci su pagamento e consegna. La ricevuta parte da merch@gmitorino.org tramite Resend, il servizio che spedisce le email del sito (se non risponde, tramite Gmail). I dati sono salvati in un foglio Google di GMI Torino, che vede solo chi organizza la vendita, e li teniamo solo per il tempo necessario a completarla. Base giuridica: la tua richiesta di prenotazione (art. 6.1.b GDPR). Per vederli, correggerli o cancellarli scrivi a gmitorino@gmail.com.',
+            en: 'If you book a hoodie on gmitorino.org/merch you give us your name, surname, email and, if you wish, phone and notes. We use them only for this booking: to email you the receipt and to arrange payment and delivery. The receipt is sent from merch@gmitorino.org through Resend, the service that delivers the site’s emails (if it is unavailable, through Gmail). The data is stored in a GMI Torino Google Sheet, seen only by those running the sale, and kept only as long as needed to complete it. Legal basis: your booking request (Art. 6(1)(b) GDPR). To see, correct or delete them, write to gmitorino@gmail.com.',
           },
         },
       ],
@@ -98,8 +106,8 @@ export const PRIVACY = {
       blocks: [
         {
           p: {
-            it: 'Il sito non usa cookie. Usa la memoria del tuo browser solo per queste cose, tutte tecniche o scelte da te, che secondo le linee guida del Garante Privacy (10 giugno 2021) non richiedono consenso: per questo non vedi banner.',
-            en: 'The site uses no cookies. It uses your browser’s storage only for the following, all technical or chosen by you, which under the Italian Data Protection Authority’s guidelines (10 June 2021) need no consent: that is why you see no banner.',
+            it: 'Il sito usa un solo cookie, tecnico, e solo nella pagina delle felpe. Per il resto usa la memoria del tuo browser solo per queste cose, tutte tecniche o scelte da te, che secondo le linee guida del Garante Privacy (10 giugno 2021) non richiedono consenso: per questo non vedi banner.',
+            en: 'The site uses a single, technical cookie, and only on the hoodie page. Otherwise it uses your browser’s storage only for the following, all technical or chosen by you, which under the Italian Data Protection Authority’s guidelines (10 June 2021) need no consent: that is why you see no banner.',
           },
         },
         { storage: true },
