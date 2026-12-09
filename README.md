@@ -1,20 +1,23 @@
 # GMI Torino - sito
 
-Il sito di GMI Torino (Giovani Musulmani d'Italia), online su **[gmitorino.org](https://gmitorino.org)**.
+Il sito di GMI Torino (Giovani Musulmani d'Italia), online su **[www.gmitorino.org](https://www.gmitorino.org)**
+(gmitorino.org senza www rimanda lì).
 Ogni push su `main` viene pubblicato da Vercel in automatico.
 
 Identità della sezione: logo ufficiale (PNG trasparente), bordeaux, crema e oro, font di sistema. Volutamente
 semplice. Italiano e inglese, tema chiaro e scuro. Lo stile delle locandine YMHS (carta, salvia, blu, Bodoni)
-vale solo per le cose dell'evento: la sua scheda in home, `/menu` e `/corposunnah`.
+vale solo per le cose dell'evento: la sua scheda in home, `/menu`, `/programma`, `/reading` e `/corposunnah`.
 
 ## Pagine
 
 | URL | File | Cosa |
 | --- | --- | --- |
-| `/` | `index.html` → `src/home/` | "Prossimamente, in sha Allah", eventi, Chi siamo e Archivio (lavori in corso), contatti |
+| `/` | `index.html` → `src/home/` | "Prossimamente, in sha Allah", Chi siamo (lavori in corso), eventi, archivio, contatti |
 | `/menu` | `menu/index.html` → `src/menu/` | il menu del pranzo: segreto fino all'ora scelta, poi i poke si aprono con lo scroll |
+| `/programma` | `programma/index.html` → `src/programma/` | il programma della giornata (da `src/data/events.js`); durante l'evento segna "Adesso" e "Tra poco" |
+| `/reading` | `reading/index.html` → `src/reading/` | il testo del reading del Summit (`src/reading/content.js`), solo in italiano |
 | `/corposunnah` | `corposunnah/index.html` → `src/corposunnah/` | anteprima del menu per Oumaima di Corpo e Sunnah: il link si apre 3 volte (noindex) |
-| `/merch` | `merch/index.html` → `src/merch/` | felpe numerate: scelta del numero, prenotazione, ricevuta; dati nel foglio Google (noindex) |
+| `/merch` | `merch/index.html` → `src/merch/` | felpe numerate: felpa in 3D, scelta del numero, prenotazione, ricevuta; dati nel foglio Google; con la password del foglio (noindex) |
 | `/admin` | `admin/index.html` → `src/admin/` | pannello di gestione (password) |
 | `/privacy` | `privacy/index.html` → `src/legal/` | privacy e cookie |
 | `/design` | `design/index.html` → `src/design/` | guida all'identità (noindex) |
@@ -58,9 +61,11 @@ node scripts/perf-scroll.mjs http://localhost:4173/menu/?nointro   # fotogrammi 
   Dopo l'evento passa da solo in Archivio.
 - `src/data/site.js` — sezioni della home e contatti.
 - `src/legal/content.js` — testi di Privacy e cookie.
+- `src/reading/content.js` — il testo del reading, come l'ha scritto chi lo cura.
+- `src/data/seo.js` — indirizzo del sito, dati per i motori di ricerca, `sitemap.xml` e `robots.txt` (generati alla build).
 - Testi IT/EN: ogni testo è `{ it: '…', en: '…' }`. "Giovani Musulmani d'Italia" non si traduce.
-- `src/styles/` — `base.css` (colori, temi, componenti condivisi), `home.css`, `menu.css`, `corposunnah.css`,
-  `admin.css`, `design.css`, `legal.css`, `torino.css`.
+- `src/styles/` — `base.css` (colori, temi, componenti condivisi), `home.css`, `menu.css`, `programma.css`,
+  `reading.css`, `merch.css`, `corposunnah.css`, `admin.css`, `design.css`, `legal.css`, `torino.css`.
 - `src/components/react-bits/` — GradientText, StarBorder, PulseHeart (vedi `THIRD_PARTY_NOTICES.md`).
 - `public/eventi/ymhs/partner/` — loghi Umma Rise, Bayna, Corpo e Sunnah in SVG a un colore.
 
@@ -175,7 +180,7 @@ collegarlo al progetto. Vercel aggiunge da solo `KV_REST_API_URL` e `KV_REST_API
 ## Senza rete
 
 `public/sw.js` (service worker, registrato solo nel sito pubblicato da `src/shared/offline.js`): dopo la prima visita
-home e menu si aprono anche senza rete. Pagine: prima la rete, poi la copia salvata; file statici: copia salvata
+home, menu, programma e reading si aprono anche senza rete. Pagine: prima la rete, poi la copia salvata; file statici: copia salvata
 aggiornata in background; `/api/` mai salvata. Per svuotare le copie dopo un cambio grosso: cambiare `CACHE` in `sw.js`.
 
 ## Asset
@@ -184,9 +189,16 @@ aggiornata in background; `/api/` mai salvata. Per svuotare le copie dopo un cam
   Mai dentro cerchi o riquadri.
 - Intro: `public/brand/gmi-torino-intro-l.mp4` / `-d.mp4` (chiaro/scuro), a ogni apertura, si salta con un tocco o un tasto.
 - Favicon/icone in `public/` (rigenerate dal logo).
+- Anteprime dei link (WhatsApp, Instagram…): `public/og-{home,menu,programma,reading,merch}.jpg`, 1200×630.
+  Quella di /merch si rifà con `python3 scripts/og-merch.py public/og-merch.jpg public/brand/gmi-torino-640.png`.
+- Felpa 3D di /merch: `public/merch/felpa.glb` (60 mila triangoli, ricavato da un modello da 5 milioni) con
+  `felpa-dettagli.webp` (pieghe e cuciture) e `felpa-ombre.webp` (ombre); la disegna `src/merch/Hoodie3D.jsx`.
+  Se il telefono non regge il 3D resta la felpa disegnata (`HoodieFlat.jsx`). La stampa del retro, per tutte e due,
+  è `stampa.webp`.
 - Il vecchio sito (componenti WebGL, gif pesanti) è stato rimosso il 18/10: resta solo nella storia di git.
 
 ## Deploy
 
 Vercel, progetto `gmi-torino` collegato a questo repo (preset Vite, build `npm run build`, output `dist/`, cartella
-`api/` come funzioni). Ogni push su `main` va online da solo; il dominio `gmitorino.org` punta già a Vercel.
+`api/` come funzioni). Ogni push su `main` va online da solo. Il dominio punta a Vercel: l'indirizzo principale è
+`www.gmitorino.org`, `gmitorino.org` rimanda lì.
