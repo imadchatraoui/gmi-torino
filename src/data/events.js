@@ -39,6 +39,8 @@ export const EVENTS = [
       { name: 'Bayna', url: 'https://www.instagram.com/baynapsicologia/', logo: '/eventi/ymhs/partner/bayna.svg', dot: '/eventi/ymhs/partner/bayna-punto.svg', ratio: 411 / 595, height: 36 },
     ],
     blocks: { info: true, signup: true, program: true, menu: true },
+    // pagina del reading (gmitorino.org/reading): linkata dal programma e dall'archivio
+    reading: '/reading/',
     // il programma della giornata (dalla locandina; pagina gmitorino.org/programma). Orari di quel giorno, ora di Torino.
     program: [
       { from: '10:00', to: '10:30', title: 'Apertura e introduzione', text: 'Presentazione delle realtà promotrici e delle finalità della giornata' },
@@ -51,6 +53,7 @@ export const EVENTS = [
         title: 'Reading e riflessione collettiva',
         who: 'Fedouà El Attari',
         text: 'Dal libro “The Alchemy of Happiness” di Al-Ghazali',
+        link: { href: '/reading/', label: { it: 'Il testo del reading', en: 'The reading text' } },
       },
       { from: '14:25', to: '14:55', kind: 'Talk', title: 'Ihsan', who: 'Shaykh Ibrahim Gabriele Lungo', text: 'Ihsan: la scienza profetica della salute spirituale' },
       { from: '15:00', to: '16:00', kind: 'Panel', title: 'Love, family & pressure', text: 'Confronto sui cambiamenti che attraversano matrimonio, relazioni e famiglia nelle nuove generazioni musulmane' },

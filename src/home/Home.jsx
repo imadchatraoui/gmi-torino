@@ -316,6 +316,11 @@ function Archive({ lang, finished }) {
               {tr({ it: 'Il menu del pranzo', en: 'The lunch menu' })}
             </a>
           )}
+          {ev.reading && (
+            <a className="past__link" href={ev.reading}>
+              {tr({ it: 'Il testo del reading', en: 'The reading text' })}
+            </a>
+          )}
         </article>
       ))}
     </section>
