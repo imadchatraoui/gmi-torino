@@ -83,6 +83,11 @@ function Hero({ next: base, recent, lang, theme }) {
         )}
         {!next && <ThankYou ev={recent} lang={lang} />}
       </div>
+      {/* in fondo alla prima schermata: sotto c'è altro (la barra in basso compare solo dopo) */}
+      <a className="hero__down" href="#chi-siamo" aria-label={tr({ it: 'Scorri alle sezioni', en: 'Scroll to the sections' })}>
+        <span className="hero__down-line" aria-hidden="true" />
+        {tr({ it: 'Scorri', en: 'Scroll' })}
+      </a>
     </section>
   )
 }
