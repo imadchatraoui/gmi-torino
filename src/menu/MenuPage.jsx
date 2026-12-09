@@ -90,6 +90,9 @@ export default function MenuPage() {
   const { note, meal, revealAt } = ev.menu
   const menu = useMenu(revealAt)
   const open = menu.status === 'open'
+  // mentre arriva la risposta del server: se l'ora del pranzo è già passata il menu sarà aperto, quindi il posto della
+  // frase qui sotto è già tenuto (invisibile) e quando compare non spinge giù il resto della pagina
+  const pending = menu.status === 'loading' && !!menu.revealAt && Date.now() >= new Date(menu.revealAt).getTime()
   const tr = (v) => t(v, lang)
 
   return (
@@ -113,8 +116,8 @@ export default function MenuPage() {
             <br />
             {ev.time}
           </p>
-          {open && (
-          <p className="menu-hero__lede">
+          {(open || pending) && (
+          <p className={`menu-hero__lede${open ? '' : ' is-pending'}`}>
             {tr({
               it: 'Due poke, ne scegli uno. Scorri: il coperchio si apre e ti presentiamo gli ingredienti uno alla volta.',
               en: 'Two poke bowls, you pick one. Scroll down: the lid comes off and we introduce the ingredients one at a time.',

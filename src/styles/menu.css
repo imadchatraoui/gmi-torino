@@ -84,6 +84,10 @@
   color: var(--text);
 }
 
+.menu-hero__lede.is-pending {
+  visibility: hidden;
+}
+
 /* ---------- like condivisi ---------- */
 .menu {
   --like: #b3262c;
