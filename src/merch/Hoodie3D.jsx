@@ -41,6 +41,9 @@ const PERIODO = 3.2 // secondi per un "sinistra-destra" del dito
 const MARGINE_SU = 0.08
 const MARGINE_GIU = 0.15
 const LARGHEZZA = 1.04 // la felpa girata di tre quarti è un po' più larga che di fronte
+// all'arrivo la felpa entra di tre quarti, un po' più piccola e più in basso, e si gira verso il retro
+const ENTRATA = { giro: 1.15, scala: 0.9, giu: 0.06, durata: 1.5 }
+const GIRAVOLTA = 1.25 // secondi per il giro completo quando cambi colore
 
 function Finger() {
   // icona a tratto (Lucide "pointer", licenza ISC)
@@ -174,7 +177,12 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
     const targetSheen = new Color(cloth.sheenColor)
 
     // ---- giro: col dito (solo orizzontale, con un po' di inerzia) o con i pulsanti ----
+    // `rot` è il giro della felpa; entrata e giravolta si aggiungono sopra (e alla fine valgono zero)
     let angle = Math.PI // si parte dal retro, con la stampa
+    let rot = angle
+    let intro = reduce ? null : { t: 0 }
+    let spin = null
+    let coloreOra = colore
     let vel = 0
     let hint = !reduce // il dito che fa vedere il gesto, finché non la tocchi
     let hintT = 0
@@ -184,7 +192,7 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
     const stopHint = () => {
       if (!hint) return
       hint = false
-      angle = turn.rotation.y // riparte da dov'era, senza scatti
+      angle = rot // riparte da dov'era, senza scatti
       setTouched(true)
     }
     const onDown = (e) => {
@@ -262,13 +270,13 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
       if (tween) {
         tween.t = Math.min(1, tween.t + dt / tween.dur)
         angle = tween.from + (tween.to - tween.from) * ease(tween.t)
-        turn.rotation.y = angle
+        rot = angle
         if (tween.t >= 1) tween = null
         moving = true
       } else if (hint) {
-        hintT += dt
+        if (!intro) hintT += dt // il dito parte quando la felpa ha finito di entrare
         const s = Math.sin((hintT / PERIODO) * Math.PI * 2)
-        turn.rotation.y = angle + s * GIRO_DITO
+        rot = angle + s * GIRO_DITO
         if (finger.current) finger.current.style.transform = `translate3d(${(s * 38).toFixed(1)}px,0,0)`
         moving = true
       } else {
@@ -276,9 +284,27 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
           angle += vel
           vel *= 0.92
         }
-        turn.rotation.y += (angle - turn.rotation.y) * 0.35
-        moving = moving || drag || Math.abs(vel) > 0.0005 || Math.abs(angle - turn.rotation.y) > 0.0005
+        rot += (angle - rot) * 0.35
+        moving = moving || drag || Math.abs(vel) > 0.0005 || Math.abs(angle - rot) > 0.0005
       }
+      // l'entrata (si gira, cresce, sale) e la giravolta del cambio colore, sopra al giro
+      let fx = 0
+      if (intro) {
+        intro.t = Math.min(1, intro.t + dt / ENTRATA.durata)
+        const e = 1 - Math.pow(1 - intro.t, 3)
+        fx += (1 - e) * ENTRATA.giro
+        turn.scale.setScalar(ENTRATA.scala + (1 - ENTRATA.scala) * e)
+        turn.position.y = -ENTRATA.giu * (1 - e)
+        if (intro.t >= 1) intro = null
+        moving = true
+      }
+      if (spin) {
+        spin.t = Math.min(1, spin.t + dt / GIRAVOLTA)
+        fx += Math.PI * 2 * ease(spin.t) // alla fine è un giro intero: uguale a zero, niente scatti
+        if (spin.t >= 1) spin = null
+        moving = true
+      }
+      turn.rotation.y = rot + fx
       // quale lato si vede: accende Fronte o Retro
       const now2 = Math.cos(turn.rotation.y) >= 0 ? 'fronte' : 'retro'
       if (now2 !== lastSide) {
@@ -331,7 +357,12 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
         // dai vertici del file alle misure della felpa (per stampa e logo)
         const inv = new Matrix4().copy(turn.matrixWorld).invert()
         uniforms.uHood.value.multiplyMatrices(inv, meshes[0].matrixWorld)
-        turn.rotation.y = angle
+        // la prima immagine è già quella dell'entrata
+        turn.rotation.y = angle + (intro ? ENTRATA.giro : 0)
+        if (intro) {
+          turn.scale.setScalar(ENTRATA.scala)
+          turn.position.y = -ENTRATA.giu
+        }
 
         loadDecal('/merch/stampa.webp', 'uPrint', 'uPrintOn')
         loadDecal('/brand/gmi-torino-scuro-320.png', 'uLogo', 'uLogoOn')
@@ -368,22 +399,26 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
 
     api.current = {
       setColore: (c) => {
+        if (c === coloreOra) return
+        coloreOra = c
         target.set(TINTE[c] || TINTE.Nera)
         targetSheen.set(LUCIDO[c] || LUCIDO.Nera)
+        // una giravolta per far vedere il colore nuovo da tutti i lati
+        if (!reduce && modelReady && !drag && !spin) spin = { t: 0 }
         start()
       },
       // giro animato verso il davanti (0) o il retro (π), dalla parte più corta
       show: (where) => {
         stopHint()
         vel = 0
-        const from = turn.rotation.y
+        const from = rot
         const base = where === 'fronte' ? 0 : Math.PI
         const k = Math.round((from - base) / (2 * Math.PI))
         const to = base + k * 2 * Math.PI
         if (Math.abs(to - from) < 0.001) return
         if (reduce) {
           angle = to
-          turn.rotation.y = to
+          rot = to
           tween = null
         } else tween = { from, to, t: 0, dur: 0.55 + Math.min(Math.abs(to - from), Math.PI) * 0.12 }
         start()

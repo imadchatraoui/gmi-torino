@@ -3,6 +3,7 @@ import { t, usePrefs } from '../shared/prefs'
 import SiteFooter from '../shared/SiteFooter'
 import SiteHeader from '../shared/SiteHeader'
 import { scrollToEl } from '../shared/smoothScroll'
+import Flap, { CIFRE } from './Flap.jsx'
 import HoodieFlat from './HoodieFlat.jsx'
 
 // gmitorino.org/merch: le 30 felpe numerate. Si sceglie colore, taglia e numero (ogni numero ha il suo colore e la sua
@@ -45,7 +46,6 @@ function giaEntrato() {
 }
 
 const pad = (n) => String(n).padStart(2, '0')
-const mmss = (s) => `${Math.floor(s / 60)}:${pad(s % 60)}`
 
 function readMine() {
   try {
@@ -144,10 +144,14 @@ export default function MerchPage() {
   const [pwShow, setPwShow] = useState(false)
   const [pwBusy, setPwBusy] = useState(false)
   const [pwErr, setPwErr] = useState('')
+  // i numeri arrivano a palette una volta sola, quando la griglia entra nello schermo: wait → play → done
+  const [gridFx, setGridFx] = useState('wait')
   const token = useRef(null)
   const ctaRef = useRef(null)
   const holdRef = useRef(null)
   const pwField = useRef(null)
+  const gridRef = useRef(null)
+  const tiltRef = useRef(null)
   holdRef.current = hold
   if (!token.current && typeof window !== 'undefined') token.current = sessionToken()
 
@@ -248,6 +252,79 @@ export default function MerchPage() {
     window.addEventListener('pagehide', onHide)
     return () => window.removeEventListener('pagehide', onHide)
   }, [])
+
+  // titolo della scheda: davanti alla password niente felpe, solo "merch incoming"
+  const aperta = gate === 'open'
+  useEffect(() => {
+    document.title = aperta ? t({ it: 'Felpe numerate · GMI Torino', en: 'Numbered hoodies · GMI Torino' }, lang) : 'Merch incoming · GMI Torino'
+  }, [aperta, lang])
+
+  // sul computer il tabellone di "merch incoming" si inclina un poco verso il puntatore
+  useEffect(() => {
+    const el = tiltRef.current
+    if (aperta || !el || !matchMedia('(hover: hover) and (pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    let rx = 0
+    let ry = 0
+    let tx = 0
+    let ty = 0
+    let raf = 0
+    const tick = () => {
+      rx += (tx - rx) * 0.08
+      ry += (ty - ry) * 0.08
+      el.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`
+      raf = Math.abs(tx - rx) + Math.abs(ty - ry) > 0.02 ? requestAnimationFrame(tick) : 0
+    }
+    const go = () => {
+      if (!raf) raf = requestAnimationFrame(tick)
+    }
+    const onMove = (e) => {
+      const r = el.getBoundingClientRect()
+      const x = (e.clientX - (r.left + r.width / 2)) / (innerWidth / 2)
+      const y = (e.clientY - (r.top + r.height / 2)) / (innerHeight / 2)
+      ty = Math.max(-1, Math.min(1, x)) * 9
+      tx = Math.max(-1, Math.min(1, y)) * -7
+      go()
+    }
+    const onLeave = () => {
+      tx = 0
+      ty = 0
+      go()
+    }
+    addEventListener('pointermove', onMove, { passive: true })
+    document.documentElement.addEventListener('pointerleave', onLeave)
+    return () => {
+      cancelAnimationFrame(raf)
+      removeEventListener('pointermove', onMove)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
+    }
+  }, [aperta])
+
+  // la griglia dei numeri: parte quando si vede (sul telefono sta più in basso), poi resta ferma
+  useEffect(() => {
+    if (!data || gridFx !== 'wait') return undefined
+    const el = gridRef.current
+    if (!el) return undefined
+    if (typeof IntersectionObserver === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setGridFx('done')
+      return undefined
+    }
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return
+        io.disconnect()
+        setGridFx('play')
+      },
+      { rootMargin: '0px 0px -12% 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [data, gridFx, step])
+
+  useEffect(() => {
+    if (gridFx !== 'play') return undefined
+    const id = setTimeout(() => setGridFx('done'), 1400)
+    return () => clearTimeout(id)
+  }, [gridFx])
 
   // la barra in basso (telefono) compare solo quando il pulsante Prenota non si vede
   useEffect(() => {
@@ -476,69 +553,70 @@ export default function MerchPage() {
             : tr({ it: 'libera', en: 'available' })
     }`
 
-  // ---------- la porta: la password (solo se nel foglio ce n'è una) ----------
+  // ---------- la porta: la password (solo se nel foglio ce n'è una). Niente felpe: solo "merch incoming" ----------
   if (gate !== 'open') {
     return (
       <>
         <SiteHeader page="merch" />
         <main id="main" tabIndex={-1} className="mc">
           <section className="mc-gate" aria-labelledby="mc-gate-title">
-            <HoodieFlat color={COLORI.Granata.hex} />
-            <p className="mc-eyebrow">{tr({ it: 'GMI Torino · Merch', en: 'GMI Torino · Merch' })}</p>
-            <h1 id="mc-gate-title" className="mc-title display">
-              {tr({ it: 'Felpa GMI Torino', en: 'GMI Torino hoodie' })}
+            <h1 id="mc-gate-title" className="mc-gate__title">
+              <span className="sr-only">Merch incoming</span>
+              <span className="mc-board" aria-hidden="true">
+                <span ref={tiltRef} className="mc-board__tilt">
+                  <Flap value="MERCH" intro steps={10} delay={250} />
+                  <Flap value="INCOMING" intro steps={10} delay={520} className="is-gold" />
+                </span>
+              </span>
             </h1>
             {gate === 'checking' ? (
               error ? (
                 <p className="mc-msg" role="alert">
-                  {tr({ it: 'Non riusciamo a caricare le felpe.', en: 'We cannot load the hoodies.' })}{' '}
+                  {tr({ it: 'Non riusciamo a caricare la pagina.', en: 'We cannot load the page.' })}{' '}
                   <button type="button" className="mc-link" onClick={load}>
                     {tr({ it: 'Riprova', en: 'Retry' })}
                   </button>
                 </p>
               ) : (
-                <p className="mc-lede mc-gate__wait" role="status">
-                  {tr({ it: 'Un attimo…', en: 'One moment…' })}
-                </p>
+                <span className="mc-gate__load" role="status">
+                  <span className="sr-only">{tr({ it: 'Un attimo…', en: 'One moment…' })}</span>
+                </span>
               )
             ) : (
-              <>
-                <p className="mc-lede">{tr({ it: 'Per vedere e prenotare le felpe serve la password.', en: 'You need the password to see and book the hoodies.' })}</p>
-                <form className="mc-gate__form" onSubmit={enter} noValidate>
-                  <label className="mc-gate__label" htmlFor="mc-gate-pw">
-                    Password
-                  </label>
-                  <div className="mc-gate__field" ref={pwField}>
-                    <input
-                      id="mc-gate-pw"
-                      type={pwShow ? 'text' : 'password'}
-                      value={pw}
-                      onInput={(e) => {
-                        setPw(e.target.value)
-                        if (pwErr) setPwErr('')
-                      }}
-                      autoComplete="current-password"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      enterKeyHint="go"
-                      aria-invalid={pwErr ? 'true' : undefined}
-                      aria-describedby={pwErr ? 'mc-gate-err' : undefined}
-                    />
-                    <button type="button" className="mc-gate__eye" aria-label={tr({ it: 'Mostra la password', en: 'Show password' })} aria-pressed={pwShow} onClick={() => setPwShow((v) => !v)}>
-                      <Eye off={pwShow} />
-                    </button>
-                  </div>
-                  {pwErr && (
-                    <p id="mc-gate-err" className="mc-msg" role="alert">
-                      {pwErr}
-                    </p>
-                  )}
-                  <button type="submit" className="mc-btn mc-btn--primary" disabled={pwBusy}>
-                    {pwBusy ? tr({ it: 'Un attimo…', en: 'One moment…' }) : tr({ it: 'Entra', en: 'Enter' })}
+              <form className="mc-gate__form" onSubmit={enter} noValidate>
+                <label className="mc-gate__label" htmlFor="mc-gate-pw">
+                  Password
+                </label>
+                <div className="mc-gate__field" ref={pwField}>
+                  <input
+                    id="mc-gate-pw"
+                    type={pwShow ? 'text' : 'password'}
+                    value={pw}
+                    onInput={(e) => {
+                      setPw(e.target.value)
+                      if (pwErr) setPwErr('')
+                    }}
+                    autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
+                    aria-invalid={pwErr ? 'true' : undefined}
+                    aria-describedby={pwErr ? 'mc-gate-err' : undefined}
+                  />
+                  <button type="button" className="mc-gate__eye" aria-label={tr({ it: 'Mostra la password', en: 'Show password' })} aria-pressed={pwShow} onClick={() => setPwShow((v) => !v)}>
+                    <Eye off={pwShow} />
                   </button>
-                </form>
-              </>
+                </div>
+                {pwErr && (
+                  <p id="mc-gate-err" className="mc-msg" role="alert">
+                    {pwErr}
+                  </p>
+                )}
+                <button type="submit" className="mc-btn mc-btn--primary" disabled={pwBusy}>
+                  {pwBusy ? tr({ it: 'Un attimo…', en: 'One moment…' }) : tr({ it: 'Entra', en: 'Enter' })}
+                </button>
+              </form>
             )}
           </section>
         </main>
@@ -563,7 +641,8 @@ export default function MerchPage() {
             )}
             {scelta && step !== 'done' && (
               <p className="mc-gallery__tag" aria-hidden="true">
-                <span className="display">N° {pad(scelta.n)}</span>
+                <span className="display">N°</span>
+                <Flap value={pad(scelta.n)} from="00" intro charset={CIFRE} stagger={90} />
                 <span>{label(scelta)}</span>
               </p>
             )}
@@ -739,8 +818,8 @@ export default function MerchPage() {
                     </div>
                   )}
 
-                  <div className={`mc-grid${data ? '' : ' is-loading'}`}>
-                    {(data ? felpe : Array.from({ length: 30 }, (_, i) => ({ n: i + 1 }))).map((f) => {
+                  <div ref={gridRef} className={`mc-grid${!data ? ' is-loading' : gridFx === 'wait' ? ' is-pre' : gridFx === 'play' ? ' is-intro' : ''}`}>
+                    {(data ? felpe : Array.from({ length: 30 }, (_, i) => ({ n: i + 1 }))).map((f, i) => {
                       if (!data) return <span key={f.n} className="mc-num is-skeleton" aria-hidden="true" />
                       const st = statoDi(f)
                       const match = f.colore === colore && (!taglia || f.taglia === taglia)
@@ -748,7 +827,7 @@ export default function MerchPage() {
                         <label
                           key={f.n}
                           className={`mc-num is-${st}${match ? '' : ' is-dim'}${sel === f.n ? ' is-on' : ''}`}
-                          style={{ '--c': COLORI[f.colore]?.hex ?? 'transparent' }}
+                          style={{ '--c': COLORI[f.colore]?.hex ?? 'transparent', '--i': i }}
                           title={st === 'attesa' ? tr({ it: 'Qualcuno la sta prenotando', en: 'Someone is booking it' }) : undefined}
                         >
                           <input type="radio" name="numero" value={f.n} checked={sel === f.n} disabled={st !== 'libera'} onChange={() => pick(f)} aria-label={cellLabel(f, st)} />
@@ -788,6 +867,7 @@ export default function MerchPage() {
                 {!soldOut && (
                   <div ref={ctaRef} className="mc-cta">
                     <button type="button" className="mc-btn mc-btn--primary" onClick={startBooking} disabled={!scelta || holding || (data && !data.aperta)}>
+                      {scelta && data?.aperta && <span key={scelta.n} className="mc-btn__shine" aria-hidden="true" />}
                       {data && !data.aperta
                         ? tr({ it: 'Prenotazioni chiuse', en: 'Bookings closed' })
                         : holding
@@ -821,7 +901,9 @@ export default function MerchPage() {
                         <>
                           {tr({ it: `Teniamo il N° ${pad(scelta.n)} per te`, en: `We are holding N° ${pad(scelta.n)} for you` })}
                           <strong role="timer" aria-label={tr({ it: `${Math.ceil(left / 60)} minuti rimasti`, en: `${Math.ceil(left / 60)} minutes left` })}>
-                            {mmss(left)}
+                            <Flap value={String(Math.floor(left / 60))} charset={CIFRE} steps={1} />
+                            <span aria-hidden="true">:</span>
+                            <Flap value={pad(left % 60)} charset={CIFRE} steps={1} stagger={0} />
                           </strong>
                         </>
                       )}
@@ -920,13 +1002,21 @@ export default function MerchPage() {
                 {receipt.demo && <p className="mc-note mc-note--demo">{tr({ it: 'Prova: questa prenotazione non è stata salvata.', en: 'Test mode: this booking was not saved.' })}</p>}
                 <span className="mc-receipt__check">
                   <Check />
+                  <span className="mc-sparks" aria-hidden="true">
+                    {Array.from({ length: 10 }, (_, k) => (
+                      <i key={k} style={{ '--a': `${k * 36}deg` }} />
+                    ))}
+                  </span>
                 </span>
                 <h2 id="mc-receipt-title" className="mc-h2 display">
                   {tr({ it: 'Prenotazione confermata', en: 'Booking confirmed' })}
                 </h2>
                 <div className="mc-code">
                   <span>{tr({ it: 'Codice prenotazione', en: 'Booking code' })}</span>
-                  <strong>{receipt.codice}</strong>
+                  <strong>
+                    <span className="sr-only">{receipt.codice}</span>
+                    <Flap value={String(receipt.codice).toUpperCase()} intro steps={7} delay={420} stagger={65} />
+                  </strong>
                 </div>
                 {receipt.felpe.map((f) => (
                   <div key={f.n} className="mc-line">
