@@ -102,7 +102,7 @@ export default function MenuPage() {
       <main id="main" tabIndex={-1} className="menu" style={{ '--accent': ev.accent }}>
         <section id="menu-top" className="menu-hero" aria-labelledby="menu-title">
           {ev.logo ? (
-            <img className="menu-hero__logo" src={ev.logo} srcSet={ev.logoSrcSet} sizes="(min-width: 640px) 600px, 100vw" alt={ev.name} width="682" height="343" />
+            <img fetchpriority="high" className="menu-hero__logo" src={ev.logo} srcSet={ev.logoSrcSet} sizes="(min-width: 640px) 600px, 100vw" alt={ev.name} width="682" height="343" />
           ) : (
             <p className="menu-hero__event">{ev.name}</p>
           )}

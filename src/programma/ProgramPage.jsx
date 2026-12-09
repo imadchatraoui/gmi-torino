@@ -52,7 +52,7 @@ export default function ProgramPage() {
       <SiteHeader page="menu" />
       <main id="main" tabIndex={-1} className="pg">
         <header className="pg-hero">
-          <img className="pg-hero__logo" src={ev.logo} srcSet={ev.logoSrcSet} sizes="(min-width: 640px) 360px, 70vw" alt={ev.name} width="682" height="343" />
+          <img fetchpriority="high" className="pg-hero__logo" src={ev.logo} srcSet={ev.logoSrcSet} sizes="(min-width: 640px) 360px, 70vw" alt={ev.name} width="682" height="343" />
           <h1 className="pg-hero__title display">{tr({ it: 'Programma della giornata', en: 'Programme of the day' })}</h1>
           <p className="pg-hero__sub">{tr({ it: 'Talk, workshop, panel e momenti di partecipazione', en: 'Talks, workshops, a panel and moments to take part' })}</p>
           <div className="divider" aria-hidden="true" />

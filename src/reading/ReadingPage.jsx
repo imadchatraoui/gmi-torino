@@ -233,7 +233,7 @@ export default function ReadingPage() {
       <Progress />
       <main id="main" tabIndex={-1} className={`rd rd--${size} rd--${font} rd--${space}`} ref={ref}>
         <header id="rd-top" className="rd-hero">
-          <img className="rd-hero__logo" src={EV.logo} srcSet={EV.logoSrcSet} sizes="(min-width: 640px) 360px, 70vw" alt={EV.name} width="682" height="343" />
+          <img fetchpriority="high" className="rd-hero__logo" src={EV.logo} srcSet={EV.logoSrcSet} sizes="(min-width: 640px) 360px, 70vw" alt={EV.name} width="682" height="343" />
           <p className="rd-hero__kind">{R.kind}</p>
           <h1 className="rd-hero__title display">{R.title}</h1>
           <p className="rd-hero__original">{R.original}</p>
