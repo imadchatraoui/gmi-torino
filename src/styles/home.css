@@ -622,6 +622,13 @@
   text-decoration: none;
 }
 
+/* subito dopo una riga con le sue linee (evento in preparazione o appena passato): una linea sola tra le due, come una lista */
+.sec-empty + .follow,
+.event-recent + .follow {
+  margin-top: 0;
+  border-top: 0;
+}
+
 .follow__label {
   font-size: 0.6875rem;
   font-weight: 600;
