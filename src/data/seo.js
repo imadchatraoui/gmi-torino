@@ -1,6 +1,7 @@
 // Dati per i motori di ricerca, generati in build da src/data/events.js (vite.config.js):
 // schede evento schema.org nella home, robots.txt e sitemap.xml.
-export const SITE = 'https://gmitorino.org'
+// l'indirizzo vero del sito: gmitorino.org senza www rimanda qui (308)
+export const SITE = 'https://www.gmitorino.org'
 
 // la sezione stessa: nome, logo e profili, così i motori di ricerca la riconoscono
 export const organizationJsonLd = () => ({
