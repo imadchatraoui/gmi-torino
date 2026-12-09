@@ -106,26 +106,21 @@ Per usare **merch.gmitorino.org**: aggiungere il dominio su Vercel (Settings →
 
 ## Mail da merch@gmitorino.org (Resend)
 
-Le ricevute mandate dal Gmail personale finiscono spesso nello spam. Con **Resend** (gratis fino a 100 mail al giorno)
-partono da **merch@gmitorino.org**, con il dominio verificato. Il codice è già pronto in `google/merch-resend.gs`
-(un file a parte, così finché Resend non c'è lo script non chiede permessi in più).
+Le ricevute mandate dal Gmail personale finivano nello spam e mostravano a tutti l'indirizzo personale.
+Ora partono da **`GMI Torino <merch@gmitorino.org>`** con **Resend** (account di Imad, regione Irlanda,
+dominio verificato il 9 dicembre 2026). Le risposte vanno all'indirizzo di contatto scritto in Impostazioni.
 
-1. **resend.com → Sign up** (conviene l'account Google di GMI Torino).
-2. **Domains → Add domain** → `gmitorino.org` (regione: Ireland, eu-west-1).
-3. Resend mostra 3–4 record DNS (MX e TXT su `send`, TXT su `resend._domainkey`, e consiglia `_dmarc`).
-   I DNS di gmitorino.org sono su **Spaceship** (launch1/launch2.spaceship.net):
-   Spaceship → gmitorino.org → **Advanced DNS** → aggiungi i record **copiandoli esattamente** da Resend.
-   Non toccare i record che portano il sito su Vercel.
-4. In Resend premi **Verify**: di solito in pochi minuti diventa *Verified*.
-5. **API Keys → Create API key** (permesso *Sending access*, dominio gmitorino.org) → copia la chiave.
-6. Apps Script del foglio → **Impostazioni progetto** (rotellina) → **Proprietà script** → *Aggiungi proprietà*:
-   nome `RESEND_API_KEY`, valore = la chiave. Salva. (La chiave sta solo lì: mai nel codice del sito.)
-7. Apps Script → **+** accanto a *File* → *Script* → nome `resend` → incolla `google/merch-resend.gs` → salva.
-   Esegui una volta **provaMail** (Google chiede di autorizzare le "richieste esterne": consenti) e poi
-   **Esegui il deployment → Gestisci deployment → matita → Nuova versione → Esegui il deployment**.
-
-Da quel momento le ricevute partono da `GMI Torino <merch@gmitorino.org>`; le risposte vanno all'indirizzo
-di contatto scritto in Impostazioni. Senza chiave lo script continua a mandarle dal Gmail del foglio.
+- **DNS** (Spaceship → gmitorino.org → **Advanced DNS**): i record di Resend sono TXT `resend._domainkey`
+  (la firma DKIM), CNAME `rsend` e CNAME `send` (verso `*.forge.rmta.net`, per l'invio) e TXT `_dmarc`
+  (`v=DMARC1; p=none;`). Non toccarli, e non toccare A e `www`, che portano il sito su Vercel.
+- **Codice**: `google/merch-resend.gs` è il file `resend` del progetto Apps Script, accanto a `merch.gs`.
+- **Chiave**: permesso *Sending access*, solo gmitorino.org. Sta **solo** in Apps Script → Impostazioni progetto
+  (rotellina) → **Proprietà script** → `RESEND_API_KEY`. Mai nel codice: il repository è pubblico.
+- **Se qualcosa non va**: senza chiave, o se Resend non risponde, la ricevuta parte comunque dal Gmail del
+  proprietario del foglio. Il motivo si legge in Apps Script → **Esecuzioni** ("Resend 403: …").
+- **Cambiare la chiave**: Resend → API keys → crea la nuova, incollala al posto della vecchia in Proprietà script,
+  poi cancella la vecchia su Resend. Non serve ripubblicare lo script.
+- **Prova**: nel foglio, menu **GMI Merch → Prova la mail di riepilogo (a te)**.
 
 ## La felpa 3D
 
