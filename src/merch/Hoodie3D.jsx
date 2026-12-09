@@ -3,12 +3,14 @@ import {
   Box3,
   ClampToEdgeWrapping,
   Color,
+  DataTexture,
   DirectionalLight,
   Group,
   HemisphereLight,
   Matrix4,
   MeshPhysicalMaterial,
   NeutralToneMapping,
+  NoColorSpace,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -21,8 +23,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { t, usePrefs } from '../shared/prefs'
 import HoodieFlat from './HoodieFlat.jsx'
 
-// La felpa in 3D (public/merch/felpa.glb): modello Tripo, alleggerito a 100 mila triangoli, con le ombre delle pieghe
-// già calcolate nei vertici (COLOR_0). Il colore lo decide il sito, granata o nera.
+// La felpa in 3D (public/merch/felpa.glb): modello Tripo da 5 milioni di triangoli, qui alleggerito a 60 mila.
+// I dettagli fini del modello pieno (maglia, cuciture, coste) e le ombre delle pieghe sono "cotti" con Blender in due
+// immagini: felpa-dettagli.webp (normal map) e felpa-ombre.webp. Il colore lo decide il sito, granata o nera.
 // Stampa e logo non sono adesivi appoggiati sopra: il materiale li proietta sul tessuto (dietro la stampa dall'SVG
 // vero, davanti il logo GMI Torino piccolo, a destra sopra la tasca, come sulla felpa vera), con le pieghe e le ombre.
 // Si gira col dito (solo di lato: in verticale la pagina continua a scorrere) o con Fronte / Retro.
@@ -58,7 +61,14 @@ function Finger() {
   )
 }
 
-// il materiale della felpa: stampa e logo proiettati sul tessuto, ombre delle pieghe dai vertici
+// immagine 1×1 al posto di dettagli e ombre finché non arrivano: lo shader è già quello giusto, niente ricompilazioni
+function piatta(r, g, b) {
+  const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1)
+  t.needsUpdate = true
+  return t
+}
+
+// il materiale della felpa: stampa e logo proiettati sul tessuto, dettagli e ombre delle pieghe dalle due immagini
 function clothMaterial(colore) {
   const uniforms = {
     uHood: { value: new Matrix4() },
@@ -77,7 +87,9 @@ function clothMaterial(colore) {
     sheen: 0.7,
     sheenRoughness: 0.55,
     sheenColor: new Color(LUCIDO[colore] || LUCIDO.Nera),
-    vertexColors: true,
+    normalMap: piatta(128, 128, 255),
+    aoMap: piatta(255, 255, 255),
+    aoMapIntensity: 0, // le ombre delle pieghe le mette lo shader qui sotto, su tutta la luce
   })
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
@@ -113,6 +125,9 @@ vec4 hoodDecal(sampler2D tex, vec4 rect, vec2 p, float mirror) {
   float front = smoothstep(0.12, 0.42, hn.z) * step(0.04, vHoodPos.z) * uLogoOn;
   diffuseColor.rgb = mix(diffuseColor.rgb, lg.rgb, lg.a * front);
 }
+#ifdef USE_AOMAP
+  diffuseColor.rgb *= mix(vec3(uAoMin), vec3(1.0), texture2D(aoMap, vAoMapUv).r);
+#endif
 #ifdef USE_COLOR
   diffuseColor.rgb *= mix(vec3(uAoMin), vec3(1.0), vColor.rgb);
 #endif`,
@@ -330,6 +345,19 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
         uniforms[on].value = 1
         start()
       })
+    // dettagli e ombre: partono subito, insieme al modello; se arrivano dopo, prendono il posto delle 1×1
+    const loadMap = (url, slot) =>
+      tex.load(url, (t2) => {
+        if (!alive || !cloth[slot]) return t2.dispose()
+        t2.flipY = false // coordinate come nel glTF
+        t2.colorSpace = NoColorSpace // sono dati, non colori
+        t2.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+        cloth[slot].dispose()
+        cloth[slot] = t2
+        start()
+      })
+    loadMap('/merch/felpa-dettagli.webp', 'normalMap')
+    loadMap('/merch/felpa-ombre.webp', 'aoMap')
 
     const loader = new GLTFLoader()
     loader.setMeshoptDecoder(MeshoptDecoder)
@@ -345,6 +373,15 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
             meshes.push(o)
           }
         })
+        // un file senza coordinate delle immagini (uv) non può usarle; ombre nei vertici solo se ci sono
+        const geo = meshes[0].geometry
+        if (!geo.attributes.uv) {
+          for (const k of ['normalMap', 'aoMap']) {
+            cloth[k].dispose()
+            cloth[k] = null
+          }
+        } else if (!geo.attributes.tangent) cloth.normalScale.set(1, -1) // convenzione del glTF senza tangenti
+        cloth.vertexColors = !!geo.attributes.color
         // centrata e alta 1 (il file lo è già: qui solo per sicurezza)
         let b = new Box3().setFromObject(model)
         model.scale.multiplyScalar(1 / (b.max.y - b.min.y))
@@ -435,6 +472,8 @@ export default function Hoodie3D({ colore = 'Nera', fallbackColor }) {
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('pointercancel', onUp)
+      cloth.normalMap?.dispose()
+      cloth.aoMap?.dispose()
       cloth.dispose()
       uniforms.uPrint.value?.dispose()
       uniforms.uLogo.value?.dispose()
