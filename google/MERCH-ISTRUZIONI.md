@@ -4,10 +4,11 @@
 > indirizzo scritto in `api/merch.js` (SCRIPT_URL). Le istruzioni qui sotto servono solo per rifarlo da capo
 > (per esempio spostarlo sull'account di GMI Torino): in quel caso cambia SCRIPT_URL o imposta MERCH_SCRIPT_URL su Vercel.
 >
-> **Versione semplice del foglio (9 dicembre 2026):** una sola colonna **Stato** (Libera, Prenotata, Pagata, Consegnata,
-> Non in vendita) al posto di Stato + caselle Pagato/Consegnata; scheda **Riepilogo** con i conti; **Come si usa** al posto
-> di Istruzioni; **Registro** al posto di Ordini; una felpa per prenotazione. Il menu **GMI Merch → Sistema il foglio**
-> rifà l'aspetto quando si vuole, senza perdere dati.
+> **Versione 4 del foglio (9 dicembre 2026):** nella scheda **Felpe** tre spunte, **Presa**, **Pagata**, **Consegnata**,
+> al posto della colonna Stato (togli la spunta Presa = la felpa torna libera sul sito). Chi tocca *Prenota* tiene il
+> numero **5 minuti** mentre scrive i dati; intanto per gli altri è "in prenotazione". **Password** della pagina nella
+> scheda Impostazioni. Il menu **GMI Merch → Sistema il foglio** passa alla versione nuova e rifà l'aspetto quando si vuole,
+> senza perdere dati (anche dalle versioni precedenti, con la colonna Stato).
 
 La pagina **gmitorino.org/merch** mostra le 30 felpe e raccoglie le prenotazioni.
 Tutto (felpe, prenotazioni, prezzo) sta in **un foglio Google**: niente database.
@@ -29,7 +30,7 @@ Ci vogliono circa 10 minuti, una volta sola.
 ## 3. Prepara il foglio
 
 1. Torna al foglio e **ricarica la pagina**: compare il menu **GMI Merch**.
-2. **GMI Merch → Sistema il foglio (versione semplice)**.
+2. **GMI Merch → Sistema il foglio**.
 3. Google chiede di autorizzare lo script (serve per scrivere nel foglio e mandare le mail di ricevuta):
    *Continua → scegli l'account → Avanzate → Vai a … (non sicuro) → Consenti*.
    È normale: lo script è vostro e non è verificato da Google.
@@ -53,19 +54,39 @@ Il sito legge dallo script solo numero, colore, taglia e se la felpa è libera. 
 
 ## 6. Prima di aprire le vendite
 
-- Scheda **Felpe**: correggi **Colore** e **Taglia** di ogni numero (adesso ci sono valori di esempio).
-- Numeri già dati a mano: scrivi il nome e metti **Stato = Prenotata** (o Pagata): sul sito compare la barra rossa.
-- Scheda **Impostazioni**: scrivi il **Prezzo** (solo il numero), come pagare e il contatto.
+- Scheda **Felpe**: metti **Colore** e **Taglia** veri di ogni numero (adesso ci sono valori di esempio).
+  Una felpa senza colore o taglia (cella gialla) sul sito non si può prendere.
+- Numeri già dati a mano: spunta **Presa** e scrivi il nome: sul sito compare la barra rossa.
+- Scheda **Impostazioni**: scrivi il **Prezzo** (solo il numero), come pagare, il contatto e, se volete, la **Password**.
 - **GMI Merch → Prova la mail di riepilogo**: ti arriva la mail che riceveranno le persone.
-- Fai una prenotazione di prova dal sito, poi libera la felpa nel foglio (cancella i dati e rimetti *Libera*).
+- Fai una prenotazione di prova dal sito, poi togli la spunta **Presa** a quella felpa: torna libera.
 
 ## Tutti i giorni
 
-- Chi ha preso cosa: scheda **Felpe** (una riga per numero). Si cambia solo la colonna **Stato**:
-  *Prenotata* (arancione, da pagare) → *Pagata* (verde, da consegnare) → *Consegnata* (grigia).
+- Chi ha preso cosa: scheda **Felpe** (una riga per numero). Le prenotazioni dal sito spuntano **Presa** da sole;
+  voi spuntate **Pagata** quando pagano e **Consegnata** alla consegna (spunta anche Pagata).
+  Colori delle righe: arancione = da pagare · verde = pagata, da consegnare · grigio = consegnata.
+- Una prenotazione salta (non viene a prenderla, ha sbagliato numero): togli la spunta **Presa**. La felpa torna libera
+  sul sito; i dati vecchi restano barrati finché qualcuno non la riprende.
 - I conti: scheda **Riepilogo** (libere, da pagare, soldi incassati, libere per colore e taglia).
 - Chiudere le prenotazioni: **Impostazioni → Vendita aperta = No**.
-- Le modifiche al foglio arrivano sul sito in pochi secondi.
+- Le modifiche al foglio arrivano sul sito in pochi secondi (la pagina rilegge le felpe ogni 15 secondi).
+
+## Due persone sullo stesso numero
+
+Chi tocca **Prenota** tiene il numero per **5 minuti**, con il conto alla rovescia, mentre scrive nome ed email.
+In quei minuti gli altri lo vedono tratteggiato, con l'orologio ("in prenotazione"), e non possono prenderlo.
+Se chiude la pagina o torna indietro, il numero si libera subito; se il tempo finisce, si libera da solo.
+Ogni operazione passa da un lucchetto dello script: due persone non possono mai prendere la stessa felpa.
+Se qualcosa si incastra: **GMI Merch → Libera i numeri in prenotazione**.
+
+## Password
+
+Nella scheda **Impostazioni**, riga **Password**: quello che scrivete lì è la password per entrare in gmitorino.org/merch
+(maiuscole, minuscole e spazi ai lati non contano). Vuota = pagina aperta a tutti. Chi la scrive giusta resta dentro
+per 30 giorni da quel telefono; se la cambiate, tutti la devono rimettere. La password sta solo nel foglio: non nel codice
+del sito, che è pubblico su GitHub. La foto della felpa e il modello 3D restano file pubblici del sito; quello che la
+password protegge sono le felpe, i numeri liberi e le prenotazioni.
 
 ## Se cambi lo script
 
@@ -108,8 +129,11 @@ di contatto scritto in Impostazioni. Senza chiave lo script continua a mandarle 
 
 ## La felpa 3D
 
-Il modello `public/merch/felpa.glb` viene da **Tripo** (account di Imad), generato da un fotogramma del video della felpa
-vera (fronte, ritagliata senza la persona). L'originale di Tripo pesava 146 MB (4,9 milioni di triangoli): è stato
-alleggerito con `@gltf-transform/cli` (weld → simplify a ~60 mila triangoli → texture ridotta a 1024 px e resa grigia,
-solo le pieghe → meshopt), ~620 KB. Il colore lo mette il sito (`TINTE` in `src/merch/Hoodie3D.jsx`), la stampa è
-`public/merch/stampa.webp` (dall'SVG originale) appoggiata sul retro. Se il telefono non regge il 3D resta la felpa disegnata.
+Il modello `public/merch/felpa.glb` viene da **Tripo** (account di Imad, testo → 3D, felpa oversize con cappuccio e tasca).
+L'originale pesava 120 MB (5 milioni di triangoli). È stato preparato con uno script Node (`@gltf-transform`, `meshoptimizer`,
+`three-mesh-bvh`): saldatura, semplificazione a 100 mila triangoli, centrata e alta 1 con il davanti verso +Z, normali
+morbide (senza le pieghette ribaltate che davano puntini chiari), ombre delle pieghe calcolate una volta per vertice
+(occlusione ambientale, 72 raggi) e salvate nel colore dei vertici, compressione meshopt: ~750 KB.
+Il colore lo mette il sito (`TINTE` in `src/merch/Hoodie3D.jsx`). Stampa e logo non sono adesivi: il materiale li proietta
+sul tessuto, dietro `public/merch/stampa.webp` (dall'SVG originale), davanti il logo GMI Torino piccolo, a destra sopra
+la tasca (posizioni in `STAMPA` e `LOGO`). Se il telefono non regge il 3D resta la felpa disegnata.

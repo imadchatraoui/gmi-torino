@@ -1,13 +1,19 @@
 /**
  * GMI Torino · Felpe numerate (gmitorino.org/merch)
- * Script del foglio Google "Felpe GMI Torino": tiene le 30 felpe e le prenotazioni che arrivano dal sito.
+ * Script del foglio Google "Felpe GMI Torino": tiene le felpe numerate e le prenotazioni che arrivano dal sito.
  *
  * Il foglio, per chi lo usa:
- *   • Felpe        una riga per numero. Si cambia solo la colonna Stato (Libera, Prenotata, Pagata, Consegnata).
+ *   • Felpe        una riga per numero: Colore, Taglia e tre spunte.
+ *                  Presa: spunta = sul sito è barrata. Togli la spunta = torna libera sul sito, in pochi secondi.
+ *                  Pagata e Consegnata: solo per chi gestisce le felpe.
  *   • Riepilogo    i conti fatti da soli: quante libere, da pagare, soldi incassati, libere per colore e taglia.
- *   • Impostazioni prezzo, vendita aperta o chiusa, come pagare, contatto.
+ *   • Impostazioni prezzo, vendita aperta o chiusa, come pagare, contatto, password della pagina.
  *   • Come si usa  le istruzioni in breve.
  *   • Registro     l'elenco automatico delle prenotazioni arrivate dal sito (non serve toccarlo).
+ *
+ * Due persone sullo stesso numero: chi tocca "Prenota" per primo lo tiene per BLOCCO_MINUTI minuti mentre scrive i dati;
+ * per gli altri è "in prenotazione". Se non conclude, torna libero da solo. I numeri tenuti stanno nelle proprietà
+ * dello script (non nel foglio) e ogni operazione passa da un lucchetto (LockService): mai due persone sulla stessa felpa.
  *
  * Installazione e aggiornamenti: google/MERCH-ISTRUZIONI.md
  * Il sito legge solo numero, colore, taglia e se una felpa è libera: nomi, email e telefoni restano nel foglio.
@@ -18,29 +24,29 @@ const FOGLI = { felpe: 'Felpe', riepilogo: 'Riepilogo', impostazioni: 'Impostazi
 const VECCHI_NOMI = { registro: 'Ordini', istruzioni: 'Istruzioni' } // la prima versione del foglio
 
 const COLORI = ['Granata', 'Nera']
-const TAGLIE = ['S', 'M', 'L', 'XL']
-const STATI = ['Libera', 'Prenotata', 'Pagata', 'Consegnata', 'Non in vendita']
+const TAGLIE = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+const BLOCCO_MINUTI = 5 // il tempo per completare la prenotazione dopo aver toccato "Prenota"
 
 // colonne della scheda Felpe (si cercano per nome: l'ordine si può anche cambiare)
-const INTESTAZIONE = ['N°', 'Colore', 'Taglia', 'Stato', 'Nome e cognome', 'Telefono', 'Email', 'Codice', 'Data', 'Note']
-const SINONIMI = { Codice: ['Codice', 'Codice ordine'] }
+const INTESTAZIONE = ['N°', 'Colore', 'Taglia', 'Presa', 'Pagata', 'Consegnata', 'Nome e cognome', 'Telefono', 'Email', 'Codice', 'Data', 'Note']
+const SINONIMI = { Codice: ['Codice', 'Codice ordine'], Pagata: ['Pagata', 'Pagato'] }
 const INTESTAZIONE_REGISTRO = ['Codice', 'Data', 'Nome', 'Cognome', 'Email', 'Telefono', 'Felpa', 'Prezzo', 'Note', 'Mail inviata']
 
 const BORDEAUX = '#6e0b0e'
 const CREMA = '#fffceb'
 const ORO = '#c99434'
-const TINTE_STATO = {
-  Prenotata: { bg: '#fdebc8', fg: '#6b4a00' }, // da pagare
-  Pagata: { bg: '#d9efd5', fg: '#1f5a1f' }, // da consegnare
-  Consegnata: { bg: '#e9e6df', fg: '#55524c' }, // fatto
-  'Non in vendita': { bg: '#efefef', fg: '#9a9a9a' },
+const TINTE = {
+  presa: { bg: '#fdebc8', fg: '#6b4a00' }, // da pagare
+  pagata: { bg: '#d9efd5', fg: '#1f5a1f' }, // da consegnare
+  consegnata: { bg: '#e9e6df', fg: '#55524c' }, // fatto
 }
 
 // ---------- menu nel foglio ----------
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('GMI Merch')
-    .addItem('Sistema il foglio (versione semplice)', 'aggiornaFoglio')
+    .addItem('Sistema il foglio', 'aggiornaFoglio')
+    .addItem('Libera i numeri in prenotazione', 'liberaTutti')
     .addItem('Prova la mail di riepilogo (a te)', 'provaMail')
     .addToUi()
 }
@@ -62,25 +68,48 @@ function foglio(ss, chiave) {
 function colonne(sh) {
   const titoli = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map((t) => String(t).trim())
   const col = {}
-  INTESTAZIONE.forEach((nome) => {
+  INTESTAZIONE.concat(['Stato']).forEach((nome) => {
     const nomi = SINONIMI[nome] || [nome]
     const i = titoli.findIndex((t) => nomi.includes(t))
     if (i >= 0) col[nome] = i + 1
   })
-  // la prima versione aveva anche due caselle, Pagato e Consegnata
-  if (titoli.indexOf('Pagato') >= 0) col.Pagato = titoli.indexOf('Pagato') + 1
-  if (titoli.indexOf('Consegnata') >= 0) col.casellaConsegnata = titoli.indexOf('Consegnata') + 1
   return col
 }
 
-// Libera, Prenotata, Pagata, Consegnata, Non in vendita (capisce anche i nomi della prima versione)
-function statoNormale(stato, nome, pagato, consegnata) {
-  const s = String(stato || '').trim()
-  if (s === 'Non in vendita') return s
-  if (consegnata === true || s === 'Consegnata') return 'Consegnata'
-  if (pagato === true || s === 'Pagata') return 'Pagata'
-  if (s === 'Prenotata' || s === 'Presa' || nome) return 'Prenotata'
-  return 'Libera'
+const vero = (x) => x === true || String(x).trim().toUpperCase() === 'TRUE'
+
+// una riga della scheda Felpe; capisce anche le versioni precedenti del foglio
+// (colonna Stato con Libera / Prenotata / Pagata / Consegnata / Non in vendita, o Disponibile / Presa con le caselle Pagato e Consegnata)
+function leggiRiga(r, col, riga) {
+  const v = (k) => (col[k] ? r[col[k] - 1] : '')
+  let nome = String(v('Nome e cognome')).trim()
+  let presa, pagata, consegnata
+  if (col.Presa) {
+    presa = vero(v('Presa'))
+    pagata = vero(v('Pagata'))
+    consegnata = vero(v('Consegnata'))
+  } else {
+    const s = String(v('Stato')).trim()
+    consegnata = vero(v('Consegnata')) || s === 'Consegnata'
+    pagata = vero(v('Pagata')) || s === 'Pagata' || consegnata
+    presa = pagata || ['Prenotata', 'Presa', 'Non in vendita'].includes(s) || (!!nome && s !== 'Libera' && s !== 'Disponibile')
+    if (s === 'Non in vendita' && !nome) nome = '(non in vendita)'
+  }
+  return {
+    riga,
+    n: Number(v('N°')),
+    colore: String(v('Colore')).trim(),
+    taglia: String(v('Taglia')).trim().toUpperCase(),
+    presa,
+    pagata,
+    consegnata,
+    nome,
+    telefono: String(v('Telefono') ?? ''),
+    email: v('Email'),
+    codice: v('Codice'),
+    data: v('Data'),
+    note: v('Note'),
+  }
 }
 
 function leggiFelpe(sh) {
@@ -88,31 +117,57 @@ function leggiFelpe(sh) {
   const righe = Math.max(sh.getLastRow() - 1, 0)
   if (!righe || !col['N°']) return { col, felpe: [] }
   const valori = sh.getRange(2, 1, righe, sh.getLastColumn()).getValues()
-  const v = (r, k) => (col[k] ? r[col[k] - 1] : '')
-  const felpe = valori
-    .map((r, i) => ({
-      riga: i + 2,
-      n: Number(v(r, 'N°')),
-      colore: String(v(r, 'Colore')).trim(),
-      taglia: String(v(r, 'Taglia')).trim(),
-      nome: String(v(r, 'Nome e cognome')).trim(),
-      stato: statoNormale(v(r, 'Stato'), String(v(r, 'Nome e cognome')).trim(), v(r, 'Pagato'), col.casellaConsegnata ? r[col.casellaConsegnata - 1] : false),
-    }))
-    .filter((f) => f.n > 0)
+  const felpe = valori.map((r, i) => leggiRiga(r, col, i + 2)).filter((f) => f.n > 0)
   return { col, felpe }
 }
 
-// per il sito: libera, presa o no (non in vendita / colore o taglia sbagliati)
-function statoPubblico(f) {
-  if (f.stato === 'Non in vendita' || !COLORI.includes(f.colore) || !TAGLIE.includes(f.taglia)) return 'no'
-  return f.stato === 'Libera' ? 'libera' : 'presa'
+// libera o presa secondo il foglio; "no" se manca il colore o la taglia (felpa non ancora caricata)
+function statoBase(f) {
+  if (!COLORI.includes(f.colore) || !TAGLIE.includes(f.taglia)) return 'no'
+  return f.presa ? 'presa' : 'libera'
+}
+
+// per il sito: libera, presa, attesa (qualcuno la sta prenotando) o no
+function statoPubblico(f, b) {
+  const s = statoBase(f)
+  return s === 'libera' && b[f.n] ? 'attesa' : s
+}
+
+// ---------- numeri tenuti mentre qualcuno scrive i dati ----------
+function blocchi() {
+  let b = {}
+  try {
+    b = JSON.parse(PropertiesService.getScriptProperties().getProperty('blocchi') || '{}') || {}
+  } catch (err) {
+    b = {}
+  }
+  const ora = Date.now()
+  Object.keys(b).forEach((k) => {
+    if (!(b[k] && b[k].fino > ora)) delete b[k]
+  })
+  return b
+}
+
+function salvaBlocchi(b) {
+  PropertiesService.getScriptProperties().setProperty('blocchi', JSON.stringify(b))
+}
+
+// dal menu: se qualcosa si incastra, tutti i numeri "in prenotazione" tornano liberi
+function liberaTutti() {
+  const lock = LockService.getScriptLock()
+  lock.waitLock(20000)
+  try {
+    salvaBlocchi({})
+  } finally {
+    lock.releaseLock()
+  }
+  avviso('Fatto: nessun numero è più "in prenotazione".')
 }
 
 function impostazioni() {
   const sh = foglio(SpreadsheetApp.getActiveSpreadsheet(), 'impostazioni')
   const out = {}
-  if (!sh) return out
-  sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 2).getValues().forEach(([k, v]) => (out[String(k).trim()] = v))
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(([k, v]) => (out[String(k).trim()] = v))
   const prezzo = Number(String(out['Prezzo (€)'] ?? out['Prezzo'] ?? '').replace(',', '.'))
   return {
     prezzo: prezzo > 0 ? prezzo : null,
@@ -120,32 +175,46 @@ function impostazioni() {
     pagamento: String(out['Come pagare'] ?? '').trim(),
     contatto: String(out['Contatto'] ?? '').trim(),
     avvisi: String(out['Email avvisi'] ?? '').trim(),
+    password: String(out['Password'] ?? '').trim(),
   }
 }
+
+// la password della pagina (Impostazioni): senza maiuscole e spazi in più, così dal telefono non si sbaglia
+const normale = (v) => String(v ?? '').trim().toLowerCase()
+const passwordOk = (s, data) => !s.password || normale(data) === normale(s.password)
 
 function json(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON)
 }
 
-// GET: le felpe (senza dati personali) e le impostazioni pubbliche
-function doGet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet()
-  const sh = foglio(ss, 'felpe')
-  if (!sh) return json({ ok: false, errore: 'foglio-non-pronto' })
-  const s = impostazioni()
-  return json({
+// le felpe (senza dati personali) e le impostazioni pubbliche
+function felpePubbliche(s) {
+  const sh = foglio(SpreadsheetApp.getActiveSpreadsheet(), 'felpe')
+  if (!sh) return { ok: false, errore: 'foglio-non-pronto' }
+  const b = blocchi()
+  return {
     ok: true,
     aperta: s.aperta,
     prezzo: s.prezzo,
     max: 1,
+    blocco: BLOCCO_MINUTI * 60,
     pagamento: s.pagamento,
     contatto: s.contatto,
-    felpe: leggiFelpe(sh).felpe.map((f) => ({ n: f.n, colore: f.colore, taglia: f.taglia, stato: statoPubblico(f) })),
-  })
+    felpe: leggiFelpe(sh).felpe.map((f) => ({ n: f.n, colore: f.colore, taglia: f.taglia, stato: statoPubblico(f, b) })),
+  }
 }
 
-// ---------- prenotazione (una felpa) ----------
+// GET: per provare dal browser (?p= la password, se c'è). Il sito legge con POST { azione: 'leggi', password }:
+// così la password non finisce mai in un indirizzo.
+function doGet(e) {
+  const s = impostazioni()
+  if (!passwordOk(s, e && e.parameter && e.parameter.p)) return json({ ok: false, errore: 'password' })
+  return json(felpePubbliche(s))
+}
+
+// ---------- dal sito: blocca, libera, prenota ----------
 const pulito = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+const gettone = (v) => (typeof v === 'string' && /^[\w-]{8,64}$/.test(v) ? v : '')
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 function nuovoCodice(esistenti) {
@@ -163,69 +232,143 @@ function doPost(e) {
   } catch (err) {
     return json({ ok: false, errore: 'richiesta' })
   }
+  const s = impostazioni()
+  if (!passwordOk(s, body.password)) return json({ ok: false, errore: 'password' })
+  if (body.azione === 'leggi') return json(felpePubbliche(s))
+  if (body.azione === 'blocca') return blocca(body, s)
+  if (body.azione === 'libera') return libera(body)
+  return prenota(body, s) // la prima versione del sito mandava solo { felpe: [n], nome, ... }
+}
+
+// tiene il numero per chi ha toccato "Prenota", per BLOCCO_MINUTI minuti
+function blocca(body, s) {
+  const n = Number(body.n)
+  const token = gettone(body.token)
+  if (!(n > 0) || !token) return json({ ok: false, errore: 'dati' })
+  if (!s.aperta) return json({ ok: false, errore: 'chiusa' })
+  const lock = LockService.getScriptLock()
+  if (!lock.tryLock(15000)) return json({ ok: false, errore: 'occupato' })
+  try {
+    const f = leggiFelpe(foglio(SpreadsheetApp.getActiveSpreadsheet(), 'felpe')).felpe.find((x) => x.n === n)
+    if (!f || statoBase(f) !== 'libera') return json({ ok: false, errore: 'presa' })
+    const b = blocchi()
+    const ora = Date.now()
+    if (b[n] && b[n].t !== token) return json({ ok: false, errore: 'attesa', secondi: Math.ceil((b[n].fino - ora) / 1000) })
+    // un numero per persona: se ne teneva un altro, lo lascia
+    Object.keys(b).forEach((k) => {
+      if (b[k].t === token && Number(k) !== n) delete b[k]
+    })
+    // se lo tiene già, il tempo non si allunga: è uguale per tutti
+    const fino = b[n] ? b[n].fino : ora + BLOCCO_MINUTI * 60000
+    b[n] = { t: token, fino }
+    salvaBlocchi(b)
+    return json({ ok: true, n, token, secondi: Math.ceil((fino - ora) / 1000), felpa: { n: f.n, colore: f.colore, taglia: f.taglia } })
+  } finally {
+    lock.releaseLock()
+  }
+}
+
+// lascia il numero (indietro, cambio numero, pagina chiusa)
+function libera(body) {
+  const n = Number(body.n)
+  const token = gettone(body.token)
+  if (!(n > 0) || !token) return json({ ok: true })
+  const lock = LockService.getScriptLock()
+  if (!lock.tryLock(10000)) return json({ ok: false, errore: 'occupato' })
+  try {
+    const b = blocchi()
+    if (b[n] && b[n].t === token) {
+      delete b[n]
+      salvaBlocchi(b)
+    }
+    return json({ ok: true })
+  } finally {
+    lock.releaseLock()
+  }
+}
+
+// la prenotazione: una felpa, scritta nella sua riga e nel Registro, poi la mail con la ricevuta
+function prenota(body, s) {
   const nome = pulito(body.nome, 60)
   const cognome = pulito(body.cognome, 60)
   const email = pulito(body.email, 120).toLowerCase()
   const telefono = pulito(body.telefono, 30)
   const note = pulito(body.note, 300)
-  const scelte = [...new Set((body.felpe || []).map(Number).filter((n) => n > 0))]
-  if (!nome || !cognome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !scelte.length) return json({ ok: false, errore: 'dati' })
-  if (scelte.length > 1) return json({ ok: false, errore: 'troppe', max: 1 })
+  const lista = Array.isArray(body.felpe) ? body.felpe : []
+  if (lista.length > 1) return json({ ok: false, errore: 'troppe', max: 1 })
+  const n = Number(body.n || lista[0])
+  const token = gettone(body.token)
+  if (!nome || !cognome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !(n > 0)) return json({ ok: false, errore: 'dati' })
 
   const lock = LockService.getScriptLock()
   if (!lock.tryLock(20000)) return json({ ok: false, errore: 'occupato' })
+  let ordine
+  let registro
+  let rigaRegistro = 0
   try {
+    if (!s.aperta) return json({ ok: false, errore: 'chiusa' })
     const ss = SpreadsheetApp.getActiveSpreadsheet()
     const sh = foglio(ss, 'felpe')
-    const s = impostazioni()
-    if (!s.aperta) return json({ ok: false, errore: 'chiusa' })
-
     const { col, felpe } = leggiFelpe(sh)
-    const f = felpe.find((x) => x.n === scelte[0])
-    if (!f || statoPubblico(f) !== 'libera') return json({ ok: false, errore: 'prese', prese: scelte })
+    const f = felpe.find((x) => x.n === n)
+    if (!f || statoBase(f) !== 'libera') return json({ ok: false, errore: 'presa' })
+    const b = blocchi()
+    if (b[n] && b[n].t !== token) return json({ ok: false, errore: 'attesa', secondi: Math.ceil((b[n].fino - Date.now()) / 1000) })
 
-    const registro = foglio(ss, 'registro')
+    registro = foglio(ss, 'registro')
     const codici = new Set(registro && registro.getLastRow() > 1 ? registro.getRange(2, 1, registro.getLastRow() - 1, 1).getValues().map((r) => String(r[0])) : [])
     const codice = nuovoCodice(codici)
     const ora = new Date()
 
+    // la riga della felpa (se era una prenotazione annullata, i dati vecchi si sostituiscono)
     const scrivi = (k, v) => col[k] && sh.getRange(f.riga, col[k]).setValue(v)
-    scrivi('Stato', col.Pagato ? 'Presa' : 'Prenotata') // nella prima versione del foglio lo stato si chiamava "Presa"
+    if (col.Presa) {
+      scrivi('Presa', true)
+      scrivi('Pagata', false)
+      scrivi('Consegnata', false)
+    } else scrivi('Stato', 'Prenotata')
     scrivi('Nome e cognome', `${nome} ${cognome}`)
     scrivi('Telefono', telefono)
     scrivi('Email', email)
     scrivi('Codice', codice)
     scrivi('Data', ora)
-    if (note) scrivi('Note', note)
+    // le note di una prenotazione annullata se ne vanno con lei; quelle su una felpa mai prenotata restano
+    if (note || f.nome) scrivi('Note', note)
+
+    // il numero non è più "in prenotazione"
+    Object.keys(b).forEach((k) => {
+      if (Number(k) === n || (token && b[k].t === token)) delete b[k]
+    })
+    salvaBlocchi(b)
 
     const felpa = `N° ${f.n} · ${f.colore} · ${f.taglia}`
-    let rigaRegistro = 0
     if (registro) {
-      registro.appendRow([codice, ora, nome, cognome, email, telefono, felpa, s.prezzo ?? '', note, 'No'])
+      registro.appendRow([codice, ora, nome, cognome, email, telefono, felpa, s.prezzo ?? '', note, 'In invio'])
       rigaRegistro = registro.getLastRow()
     }
     SpreadsheetApp.flush()
-
-    const ordine = { codice, nome, cognome, email, telefono, note, felpe: [{ n: f.n, colore: f.colore, taglia: f.taglia }], prezzo: s.prezzo, totale: s.prezzo, pagamento: s.pagamento, contatto: s.contatto }
-    let mail = false
-    try {
-      mandaMail(ordine)
-      mail = true
-      if (rigaRegistro) registro.getRange(rigaRegistro, 10).setValue('Sì')
-    } catch (err) {
-      if (rigaRegistro) registro.getRange(rigaRegistro, 10).setValue('No: ' + String(err).slice(0, 80))
-    }
-    if (s.avvisi) {
-      try {
-        MailApp.sendEmail({ to: s.avvisi, subject: `Nuova prenotazione felpa ${codice}`, body: `${nome} ${cognome} (${email}, ${telefono || 'senza telefono'})\n\n${felpa}\n\nPrezzo: ${s.prezzo ? s.prezzo + ' €' : 'da definire'}${note ? '\nNote: ' + note : ''}` })
-      } catch (err) {
-        /* l'avviso non è indispensabile */
-      }
-    }
-    return json({ ok: true, codice, data: ora.toISOString(), felpe: ordine.felpe, prezzo: s.prezzo, totale: s.prezzo, pagamento: s.pagamento, contatto: s.contatto, mail })
+    ordine = { codice, data: ora, nome, cognome, email, telefono, note, felpa, felpe: [{ n: f.n, colore: f.colore, taglia: f.taglia }], prezzo: s.prezzo, totale: s.prezzo, pagamento: s.pagamento, contatto: s.contatto }
   } finally {
     lock.releaseLock()
   }
+
+  // la mail parte fuori dal lucchetto: chi prenota un altro numero intanto non aspetta
+  let mail = false
+  try {
+    mandaMail(ordine)
+    mail = true
+    if (rigaRegistro) registro.getRange(rigaRegistro, 10).setValue('Sì')
+  } catch (err) {
+    if (rigaRegistro) registro.getRange(rigaRegistro, 10).setValue('No: ' + String(err).slice(0, 80))
+  }
+  if (s.avvisi) {
+    try {
+      MailApp.sendEmail({ to: s.avvisi, subject: `Nuova prenotazione felpa ${ordine.codice}`, body: `${nome} ${cognome} (${email}, ${telefono || 'senza telefono'})\n\n${ordine.felpa}\n\nPrezzo: ${s.prezzo ? s.prezzo + ' €' : 'da definire'}${note ? '\nNote: ' + note : ''}` })
+    } catch (err) {
+      /* l'avviso non è indispensabile */
+    }
+  }
+  return json({ ok: true, codice: ordine.codice, data: ordine.data.toISOString(), felpe: ordine.felpe, prezzo: s.prezzo, totale: s.prezzo, pagamento: s.pagamento, contatto: s.contatto, mail })
 }
 
 // ---------- mail di riepilogo (gratis: parte dall'account Google che possiede il foglio) ----------
@@ -270,9 +413,47 @@ function provaMail() {
   avviso('Mail di prova mandata a ' + me)
 }
 
+// ---------- mentre si scrive nel foglio ----------
+// Pagata vuol dire anche Presa; Consegnata vuol dire anche Pagata (si paga alla consegna).
+// Togli Presa: la felpa torna libera (via anche Pagata e Consegnata; i dati della persona restano, barrati).
+// Presa messa a mano: la data si scrive da sola.
+function onEdit(e) {
+  try {
+    const sh = e.range.getSheet()
+    if (sh.getName() !== FOGLI.felpe) return
+    const col = colonne(sh)
+    if (!col.Presa || !col.Pagata || !col.Consegnata) return
+    const c0 = e.range.getColumn()
+    const nc = e.range.getNumColumns()
+    const tocca = (k) => col[k] >= c0 && col[k] < c0 + nc
+    if (!tocca('Presa') && !tocca('Pagata') && !tocca('Consegnata')) return
+    const r0 = Math.max(e.range.getRow(), 2)
+    const r1 = e.range.getRow() + e.range.getNumRows() - 1
+    for (let r = r0; r <= r1; r++) {
+      const cella = (k) => sh.getRange(r, col[k])
+      const presa = cella('Presa').getValue() === true
+      let pagata = cella('Pagata').getValue() === true
+      const consegnata = cella('Consegnata').getValue() === true
+      if (tocca('Presa') && !presa) {
+        if (pagata) cella('Pagata').setValue(false)
+        if (consegnata) cella('Consegnata').setValue(false)
+        continue
+      }
+      if (tocca('Consegnata') && consegnata && !pagata) {
+        cella('Pagata').setValue(true)
+        pagata = true
+      }
+      if (pagata && !presa) cella('Presa').setValue(true)
+      if ((presa || pagata) && col.Data && !cella('Data').getValue()) cella('Data').setValue(new Date())
+    }
+  } catch (err) {
+    /* mai bloccare chi sta scrivendo nel foglio */
+  }
+}
+
 // ======================================================================================
 // Preparazione del foglio. "Sistema il foglio" si può lanciare quando si vuole: non perde
-// nessun dato (nomi, stati, codici), rifà solo l'aspetto. Se il foglio è vuoto crea tutto.
+// nessun dato (nomi, spunte, codici), rifà solo l'aspetto. Se il foglio è vuoto crea tutto.
 // ======================================================================================
 function aggiornaFoglio() {
   const ss = SpreadsheetApp.getActiveSpreadsheet()
@@ -293,10 +474,10 @@ function aggiornaFoglio() {
   const vuoto = ss.getSheetByName('Foglio1') || ss.getSheetByName('Sheet1')
   if (vuoto && vuoto.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(vuoto)
   ss.setActiveSheet(foglio(ss, 'felpe'))
-  avviso('Foglio sistemato. Nella scheda "Felpe" si cambia solo la colonna Stato: Libera, Prenotata, Pagata, Consegnata.')
+  avviso('Foglio sistemato. Nella scheda "Felpe": Colore e Taglia di ogni numero, e la spunta Presa (togli la spunta = torna libera sul sito).')
 }
 
-// per compatibilità con il menu della prima versione
+// per compatibilità con il menu delle versioni precedenti
 function preparaFoglio() {
   aggiornaFoglio()
 }
@@ -311,21 +492,12 @@ function sistemaFelpe(ss) {
   let sh = foglio(ss, 'felpe')
   let righe
   if (sh && sh.getLastRow() > 1) {
-    // si ricopiano i dati che ci sono, nel nuovo ordine di colonne
-    const col = colonne(sh)
-    const valori = sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues()
-    const v = (r, k) => (col[k] ? r[col[k] - 1] : '')
-    righe = valori
-      .filter((r) => Number(v(r, 'N°')) > 0)
-      .map((r) => {
-        const nome = String(v(r, 'Nome e cognome')).trim()
-        const stato = statoNormale(v(r, 'Stato'), nome, v(r, 'Pagato'), col.casellaConsegnata ? r[col.casellaConsegnata - 1] : false)
-        return [Number(v(r, 'N°')), v(r, 'Colore'), v(r, 'Taglia'), stato, nome, String(v(r, 'Telefono') ?? ''), v(r, 'Email'), v(r, 'Codice'), v(r, 'Data'), v(r, 'Note')]
-      })
+    // si ricopiano i dati che ci sono, nel nuovo ordine di colonne (qualsiasi versione del foglio)
+    righe = leggiFelpe(sh).felpe.map((f) => [f.n, f.colore, f.taglia, f.presa, f.pagata, f.consegnata, f.nome, f.telefono, f.email, f.codice, f.data, f.note])
   } else {
-    // foglio nuovo: 30 felpe con colore e taglia di ESEMPIO, da correggere
+    // foglio nuovo: 30 numeri, colore e taglia da mettere (finché mancano, sul sito non si possono prendere)
     righe = []
-    for (let n = 1; n <= 30; n++) righe.push([n, COLORI[n % 2 === 1 ? 0 : 1], TAGLIE[(n - 1) % 4], 'Libera', '', '', '', '', '', ''])
+    for (let n = 1; n <= 30; n++) righe.push([n, '', '', false, false, false, '', '', '', '', '', ''])
   }
   if (!sh) sh = ss.insertSheet(FOGLI.felpe)
 
@@ -333,37 +505,54 @@ function sistemaFelpe(ss) {
   sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations().clearNote()
   sh.clear()
   sh.clearConditionalFormatRules()
-  if (sh.getMaxColumns() > INTESTAZIONE.length) sh.deleteColumns(INTESTAZIONE.length + 1, sh.getMaxColumns() - INTESTAZIONE.length)
-  if (sh.getMaxRows() > righe.length + 11) sh.deleteRows(righe.length + 12, sh.getMaxRows() - righe.length - 11)
+  // esattamente le colonne dell'intestazione, e 10 righe vuote sotto le felpe (la versione 3 aveva 10 colonne: se ne aggiungono)
+  const cols = INTESTAZIONE.length
+  const rows = righe.length + 11
+  if (sh.getMaxColumns() < cols) sh.insertColumnsAfter(sh.getMaxColumns(), cols - sh.getMaxColumns())
+  if (sh.getMaxColumns() > cols) sh.deleteColumns(cols + 1, sh.getMaxColumns() - cols)
+  if (sh.getMaxRows() < rows) sh.insertRowsAfter(sh.getMaxRows(), rows - sh.getMaxRows())
+  if (sh.getMaxRows() > rows) sh.deleteRows(rows + 1, sh.getMaxRows() - rows)
 
   intestazione(sh, INTESTAZIONE)
+  sh.setFrozenColumns(1)
   const n = righe.length
-  sh.getRange(2, 6, n + 10, 1).setNumberFormat('@') // telefono come testo: non perde lo 0 o il +39
+  sh.getRange(2, 8, n + 10, 1).setNumberFormat('@') // telefono come testo: non perde lo 0 o il +39
   sh.getRange(2, 1, n, INTESTAZIONE.length).setValues(righe).setVerticalAlignment('middle').setFontSize(11)
   sh.setRowHeights(2, n, 30)
   sh.getRange(2, 1, n, 1).setHorizontalAlignment('center').setFontWeight('bold').setFontSize(13)
   sh.getRange(2, 3, n, 1).setHorizontalAlignment('center')
-  sh.getRange(2, 4, n, 1).setFontWeight('bold')
-  sh.getRange(2, 9, n, 1).setNumberFormat('dd/mm/yyyy HH:mm')
-  sh.getRange(2, 8, n, 1).setFontFamily('Roboto Mono')
+  sh.getRange(2, 4, n, 3).insertCheckboxes().setHorizontalAlignment('center')
+  sh.getRange(2, 11, n, 1).setNumberFormat('dd/mm/yyyy HH:mm')
+  sh.getRange(2, 10, n, 1).setFontFamily('Roboto Mono')
 
   const lista = (valori) => SpreadsheetApp.newDataValidation().requireValueInList(valori, true).setAllowInvalid(false).build()
   sh.getRange(2, 2, n, 1).setDataValidation(lista(COLORI))
   sh.getRange(2, 3, n, 1).setDataValidation(lista(TAGLIE))
-  sh.getRange(2, 4, n, 1).setDataValidation(lista(STATI))
 
-  // ogni stato ha il suo colore, su tutta la riga
+  // colori delle righe: arancione da pagare, verde da consegnare, grigio fatto
   const area = sh.getRange(2, 1, n, INTESTAZIONE.length)
-  const regole = Object.entries(TINTE_STATO).map(([stato, t]) =>
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(`=$D2="${stato}"`).setBackground(t.bg).setFontColor(t.fg).setRanges([area]).build(),
-  )
-  regole.push(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo('Granata').setFontColor('#8f1a1e').setBold(true).setRanges([sh.getRange(2, 2, n, 1)]).build())
-  sh.setConditionalFormatRules(regole)
+  const dati = sh.getRange(2, 7, n, INTESTAZIONE.length - 6)
+  const regola = () => SpreadsheetApp.newConditionalFormatRule()
+  sh.setConditionalFormatRules([
+    regola().whenFormulaSatisfied('=AND($D2=TRUE;$F2=TRUE)').setBackground(TINTE.consegnata.bg).setFontColor(TINTE.consegnata.fg).setRanges([area]).build(),
+    regola().whenFormulaSatisfied('=AND($D2=TRUE;$E2=TRUE)').setBackground(TINTE.pagata.bg).setFontColor(TINTE.pagata.fg).setRanges([area]).build(),
+    regola().whenFormulaSatisfied('=$D2=TRUE').setBackground(TINTE.presa.bg).setFontColor(TINTE.presa.fg).setRanges([area]).build(),
+    // prenotazione annullata (spunta tolta): i dati restano, barrati, finché qualcuno non la riprende
+    regola().whenFormulaSatisfied('=AND($D2=FALSE;$G2<>"")').setFontColor('#a59c91').setStrikethrough(true).setRanges([dati]).build(),
+    // colore o taglia da mettere
+    regola().whenCellEmpty().setBackground('#fff3c4').setRanges([sh.getRange(2, 2, n, 2)]).build(),
+    regola().whenTextEqualTo('Granata').setFontColor('#8f1a1e').setBold(true).setRanges([sh.getRange(2, 2, n, 1)]).build(),
+  ])
 
-  ;[52, 92, 64, 124, 190, 130, 210, 100, 130, 240].forEach((w, i) => sh.setColumnWidth(i + 1, w))
+  ;[52, 92, 64, 64, 64, 96, 190, 130, 210, 100, 130, 240].forEach((w, i) => sh.setColumnWidth(i + 1, w))
   sh.getRange(1, 1, n + 1, INTESTAZIONE.length).setBorder(true, true, true, true, true, true, '#e5d9bd', SpreadsheetApp.BorderStyle.SOLID)
-  // nota sulla colonna Stato: si vede passandoci sopra
-  sh.getRange(1, 4).setNote('Libera = si può prendere dal sito\nPrenotata = presa, da pagare\nPagata = pagata, da consegnare\nConsegnata = finito\nNon in vendita = non compare sul sito')
+  sh.getRange(1, 4, 1, 3).setHorizontalAlignment('center')
+  // note sulle intestazioni: si vedono passandoci sopra
+  sh.getRange(1, 2).setNote('Il colore vero della felpa con questo numero.\nVuoto = sul sito non si può prendere.')
+  sh.getRange(1, 3).setNote('La taglia vera della felpa con questo numero.\nVuoto = sul sito non si può prendere.')
+  sh.getRange(1, 4).setNote('Spunta = presa: sul sito è barrata.\nTogli la spunta = torna libera sul sito, in pochi secondi.\nQuando qualcuno prenota dal sito si mette da sola.')
+  sh.getRange(1, 5).setNote('Spuntala quando ha pagato.')
+  sh.getRange(1, 6).setNote('Spuntala alla consegna (si spunta anche Pagata).')
   sh.setTabColor(BORDEAUX)
 }
 
@@ -379,6 +568,7 @@ function sistemaImpostazioni(ss) {
     ['Come pagare', val('Come pagare', 'Paghi alla consegna, in contanti o con Satispay.'), 'Compare sul sito e nella mail di ricevuta.'],
     ['Contatto', val('Contatto', 'gmitorino@gmail.com'), 'Email o numero WhatsApp per le domande. Le risposte alle ricevute arrivano qui.'],
     ['Email avvisi', val('Email avvisi', ''), 'Facoltativo: a ogni prenotazione arriva una mail anche a questo indirizzo.'],
+    ['Password', val('Password', ''), 'La password per entrare nella pagina delle felpe (maiuscole e minuscole non contano). Vuota = pagina aperta a tutti. Se la cambiate, chi è già entrato la deve rimettere.'],
   ]
   sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations()
   sh.clear()
@@ -407,7 +597,7 @@ function sistemaRegistro(ss) {
   sh.getRange(1, 8).setValue('Prezzo')
   ;[100, 130, 110, 120, 210, 120, 200, 70, 220, 96].forEach((w, i) => sh.setColumnWidth(i + 1, w))
   sh.getRange('B:B').setNumberFormat('dd/mm/yyyy HH:mm')
-  sh.getRange(1, 1).setNote('Si riempie da solo: una riga per ogni prenotazione arrivata dal sito. Non serve toccarlo.')
+  sh.getRange(1, 1).setNote('Si riempie da solo: una riga per ogni prenotazione arrivata dal sito, anche quelle poi annullate. Non serve toccarlo.')
   sh.setTabColor('#b9b2a6')
 }
 
@@ -415,21 +605,21 @@ function sistemaRiepilogo(ss) {
   let sh = foglio(ss, 'riepilogo')
   if (!sh) sh = ss.insertSheet(FOGLI.riepilogo)
   sh.clear()
+  sh.clearConditionalFormatRules()
   sh.setHiddenGridlines(true)
   // il foglio è in italiano: nelle formule gli argomenti si separano con il punto e virgola
   const F = `'${FOGLI.felpe}'`
   const P = `'${FOGLI.impostazioni}'!B2`
-  const conta = (stato) => `=COUNTIF(${F}!D2:D;"${stato}")`
 
   sh.getRange('A1').setValue('Felpe GMI Torino · riepilogo').setFontSize(18).setFontWeight('bold').setFontColor(BORDEAUX)
   sh.getRange('A2').setValue('Si aggiorna da solo: qui non si scrive niente.').setFontColor('#8a7a6a')
 
   const stati = [
-    ['Libere', conta('Libera'), 'si possono ancora prendere dal sito', '#ffffff'],
-    ['Prenotate', conta('Prenotata'), 'da pagare', TINTE_STATO.Prenotata.bg],
-    ['Pagate', conta('Pagata'), 'da consegnare', TINTE_STATO.Pagata.bg],
-    ['Consegnate', conta('Consegnata'), 'fatto', TINTE_STATO.Consegnata.bg],
-    ['Non in vendita', conta('Non in vendita'), '', TINTE_STATO['Non in vendita'].bg],
+    ['Libere sul sito', `=COUNTIFS(${F}!D2:D;FALSE;${F}!B2:B;"<>";${F}!C2:C;"<>")`, 'si possono ancora prenotare', '#ffffff'],
+    ['Prese, da pagare', `=COUNTIFS(${F}!D2:D;TRUE;${F}!E2:E;FALSE)`, 'arancioni nella scheda Felpe', TINTE.presa.bg],
+    ['Pagate, da consegnare', `=COUNTIFS(${F}!E2:E;TRUE;${F}!F2:F;FALSE)`, 'verdi', TINTE.pagata.bg],
+    ['Consegnate', `=COUNTIF(${F}!F2:F;TRUE)`, 'grigie: fatto', TINTE.consegnata.bg],
+    ['Senza colore o taglia', `=SUMPRODUCT((${F}!A2:A<>"")*(((${F}!B2:B="")+(${F}!C2:C=""))>0))`, 'gialle: da completare, sul sito non si possono prendere', '#fff3c4'],
   ]
   sh.getRange(4, 1, stati.length, 3).setValues(stati.map((r) => r.slice(0, 3)))
   stati.forEach((r, i) => sh.getRange(4 + i, 1, 1, 3).setBackground(r[3]))
@@ -440,35 +630,39 @@ function sistemaRiepilogo(ss) {
 
   sh.getRange('A10').setValue('Soldi').setFontWeight('bold').setFontColor(BORDEAUX).setFontSize(13)
   sh.getRange(11, 1, 2, 3).setValues([
-    ['Incassati', `=IF(${P}="";"manca il prezzo";(B6+B7)*${P})`, 'felpe pagate o consegnate × prezzo'],
-    ['Da incassare', `=IF(${P}="";"manca il prezzo";B5*${P})`, 'felpe prenotate × prezzo'],
+    ['Incassati', `=IF(${P}="";"manca il prezzo";COUNTIF(${F}!E2:E;TRUE)*${P})`, 'felpe pagate × prezzo'],
+    ['Da incassare', `=IF(${P}="";"manca il prezzo";B5*${P})`, 'felpe prese e non ancora pagate × prezzo'],
   ])
   sh.getRange(11, 2, 2, 1).setNumberFormat('#,##0.00 "€"').setFontWeight('bold').setFontSize(14).setHorizontalAlignment('center')
   sh.getRange(11, 3, 2, 1).setFontColor('#6b6258')
   sh.getRange(11, 1, 2, 1).setFontWeight('bold')
 
   sh.getRange('A14').setValue('Ancora libere, per colore e taglia').setFontWeight('bold').setFontColor(BORDEAUX).setFontSize(13)
-  sh.getRange(15, 1, 1, 6).setValues([['', ...TAGLIE, 'Totale']]).setBackground(BORDEAUX).setFontColor(CREMA).setFontWeight('bold').setHorizontalAlignment('center')
+  sh.getRange(15, 1, 1, TAGLIE.length + 2).setValues([['', ...TAGLIE, 'Totale']]).setBackground(BORDEAUX).setFontColor(CREMA).setFontWeight('bold').setHorizontalAlignment('center')
   COLORI.forEach((c, i) => {
     const r = 16 + i
     sh.getRange(r, 1).setValue(c).setFontWeight('bold')
-    TAGLIE.forEach((t, j) => sh.getRange(r, 2 + j).setFormula(`=COUNTIFS(${F}!B2:B;"${c}";${F}!C2:C;"${t}";${F}!D2:D;"Libera")`))
-    sh.getRange(r, 6).setFormula(`=SUM(B${r}:E${r})`).setFontWeight('bold')
+    // "–" = in quel colore quella taglia non c'è proprio; 0 = c'era ed è finita
+    TAGLIE.forEach((t, j) =>
+      sh.getRange(r, 2 + j).setFormula(`=IF(COUNTIFS(${F}!B2:B;"${c}";${F}!C2:C;"${t}")=0;"–";COUNTIFS(${F}!B2:B;"${c}";${F}!C2:C;"${t}";${F}!D2:D;FALSE))`),
+    )
+    sh.getRange(r, TAGLIE.length + 2).setFormula(`=SUM(B${r}:${String.fromCharCode(65 + TAGLIE.length)}${r})`).setFontWeight('bold')
   })
-  sh.getRange(16, 2, COLORI.length, 5).setHorizontalAlignment('center').setFontSize(13)
-  sh.getRange(15, 1, COLORI.length + 1, 6).setBorder(true, true, true, true, true, true, '#e5d9bd', SpreadsheetApp.BorderStyle.SOLID)
+  sh.getRange(16, 2, COLORI.length, TAGLIE.length + 1).setHorizontalAlignment('center').setFontSize(13)
+  sh.getRange(16, 2, COLORI.length, TAGLIE.length).setFontColor('#6b6258')
+  sh.getRange(15, 1, COLORI.length + 1, TAGLIE.length + 2).setBorder(true, true, true, true, true, true, '#e5d9bd', SpreadsheetApp.BorderStyle.SOLID)
   // uno 0 vuol dire taglia finita in quel colore: si vede in rosso
   sh.setConditionalFormatRules([
-    SpreadsheetApp.newConditionalFormatRule().whenNumberEqualTo(0).setFontColor('#c42a2f').setBackground('#fbe9e7').setRanges([sh.getRange(16, 2, COLORI.length, 4)]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenNumberEqualTo(0).setFontColor('#c42a2f').setBackground('#fbe9e7').setRanges([sh.getRange(16, 2, COLORI.length, TAGLIE.length)]).build(),
   ])
 
-  sh.setColumnWidth(1, 160)
+  sh.setColumnWidth(1, 180)
   sh.setColumnWidth(2, 110)
   sh.setColumnWidth(3, 300)
-  ;[4, 5, 6].forEach((c) => sh.setColumnWidth(c, 80))
-  sh.setRowHeights(4, 5, 34)
+  for (let c = 4; c <= TAGLIE.length + 2; c++) sh.setColumnWidth(c, 72)
+  sh.setRowHeights(4, stati.length, 34)
   sh.setRowHeights(11, 2, 32)
-  sh.setRowHeights(15, 3, 30)
+  sh.setRowHeights(15, COLORI.length + 1, 30)
   sh.setTabColor('#a7af92')
 }
 
@@ -480,28 +674,30 @@ function sistemaIstruzioni(ss) {
   const testo = [
     ['Come si usa'],
     [''],
-    ['Tutto si fa nella scheda "Felpe", cambiando solo la colonna Stato:'],
-    ['   Libera  →  la felpa si può prendere dal sito.'],
-    ['   Prenotata  →  qualcuno l’ha presa dal sito (si scrive da solo). Deve ancora pagare.'],
-    ['   Pagata  →  ha pagato. Manca solo la consegna.'],
-    ['   Consegnata  →  finito.'],
-    ['   Non in vendita  →  quella felpa non compare sul sito.'],
+    ['Scheda "Felpe": una riga per ogni felpa numerata.'],
+    ['   1. Colore e Taglia: sceglieteli dal menu di ogni riga, come sono le felpe vere. Le celle gialle sono da completare: senza colore o taglia la felpa sul sito non si può prendere.'],
+    ['   2. Presa: quando qualcuno prenota dal sito si spunta da sola. Spunta = sul sito è barrata. Togli la spunta = torna libera sul sito, in pochi secondi.'],
+    ['   3. Pagata e Consegnata: spuntatele voi quando succede (Consegnata spunta anche Pagata).'],
     [''],
-    ['Felpa data a mano, senza sito: scrivi il nome e metti Stato = Prenotata (o Pagata).'],
-    ['Prenotazione annullata: cancella nome, telefono, email e codice e rimetti Stato = Libera.'],
-    ['Prezzo, chiusura delle prenotazioni, come pagare: scheda "Impostazioni".'],
-    ['I conti (quante libere, quante da pagare, soldi incassati): scheda "Riepilogo".'],
+    ['Colori delle righe: arancione = da pagare · verde = pagata, da consegnare · grigio = consegnata.'],
+    ['Dati barrati = prenotazione annullata (spunta Presa tolta): la felpa è di nuovo libera, i dati vecchi restano finché qualcuno non la riprende.'],
+    ['Felpa data a mano, senza sito: spunta Presa e scrivi il nome.'],
     [''],
-    ['Il sito si aggiorna da solo in pochi secondi. Una felpa per prenotazione.'],
-    ['Non rinominare le schede "Felpe" e "Impostazioni": il sito le cerca con questo nome.'],
+    ['Sul sito, chi tocca "Prenota" tiene il numero per 5 minuti mentre scrive i dati: in quei minuti gli altri lo vedono "in prenotazione". Se si incastra qualcosa: menu GMI Merch → Libera i numeri in prenotazione.'],
+    ['Prezzo, chiusura delle prenotazioni, come pagare, password della pagina: scheda "Impostazioni".'],
+    ['I conti: scheda "Riepilogo". Lo storico di tutte le prenotazioni: scheda "Registro".'],
+    [''],
+    ['Non rinominare le schede "Felpe" e "Impostazioni" e non cambiare i titoli delle colonne: il sito li cerca per nome.'],
   ]
   sh.getRange(1, 1, testo.length, 1).setValues(testo).setWrap(true).setVerticalAlignment('middle').setFontSize(12)
-  sh.setColumnWidth(1, 820)
+  sh.setColumnWidth(1, 860)
   sh.getRange(1, 1).setFontSize(20).setFontWeight('bold').setFontColor(BORDEAUX)
   sh.getRange(3, 1).setFontWeight('bold')
-  ;[['Prenotata', 5], ['Pagata', 6], ['Consegnata', 7], ['Non in vendita', 8]].forEach(([s, r]) => sh.getRange(r, 1).setBackground(TINTE_STATO[s].bg).setFontColor(TINTE_STATO[s].fg))
+  sh.getRange(4, 1).setBackground('#fff3c4')
+  sh.getRange(8, 1).setBackground(TINTE.presa.bg)
+  sh.getRange(9, 1).setFontColor('#8a7a6a')
   sh.getRange(16, 1).setFontColor('#a8262b')
-  sh.setRowHeights(2, testo.length - 1, 28)
+  sh.setRowHeights(2, testo.length - 1, 30)
   sh.setHiddenGridlines(true)
   sh.setTabColor(CREMA)
 }
