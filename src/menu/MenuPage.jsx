@@ -71,7 +71,7 @@ function MenuWait({ menu, lang }) {
       <p className="menu-wait__text">
         {menu.revealAt
           ? tr({
-              it: `Si scopre qui ${day} alle ${hour}, all'ora di pranzo. Puoi lasciare la pagina aperta: si svela da sola.`,
+              it: `Si scopre qui ${day} alle ${hour}, all’ora di pranzo. Puoi lasciare la pagina aperta: si svela da sola.`,
               en: `It is revealed here on ${day} at ${hour}, at lunchtime. You can leave this page open: it will reveal itself.`,
             })
           : tr({

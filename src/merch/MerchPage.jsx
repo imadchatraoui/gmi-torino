@@ -403,7 +403,7 @@ export default function MerchPage() {
       prese: { it: `Il N° ${pad(n)} è appena stato preso. Scegline un altro.`, en: `N° ${pad(n)} was just taken. Please pick another one.` },
       attesa: {
         it: `Qualcuno sta prenotando il N° ${pad(n)} proprio adesso. Se non conclude, torna libero entro ${Math.max(1, Math.ceil((d.secondi || durata) / 60))} min.`,
-        en: `Someone is booking N° ${pad(n)} right now. If they don't finish, it frees up within ${Math.max(1, Math.ceil((d.secondi || durata) / 60))} min.`,
+        en: `Someone is booking N° ${pad(n)} right now. If they don’t finish, it frees up within ${Math.max(1, Math.ceil((d.secondi || durata) / 60))} min.`,
       },
       chiusa: { it: 'Le prenotazioni sono chiuse in questo momento.', en: 'Bookings are closed right now.' },
       troppe: { it: 'Si può prenotare una felpa per volta.', en: 'You can book one hoodie at a time.' },
@@ -747,7 +747,7 @@ export default function MerchPage() {
                       <p className="mc-msg mc-msg--soft" role="status">
                         {tr({
                           it: `Le ultime le stanno prenotando adesso. Se qualcuno non conclude, tornano libere entro ${Math.ceil(durata / 60)} minuti.`,
-                          en: `The last ones are being booked right now. If someone doesn't finish, they free up within ${Math.ceil(durata / 60)} minutes.`,
+                          en: `The last ones are being booked right now. If someone doesn’t finish, they free up within ${Math.ceil(durata / 60)} minutes.`,
                         })}
                       </p>
                     )}
@@ -927,7 +927,7 @@ export default function MerchPage() {
                   <div className="mc-msg mc-msg--soft" role="status">
                     <p>
                       {tr({
-                        it: `Il N° ${pad(scelta.n)} è di nuovo prenotabile da tutti. Se nessuno l'ha preso, puoi ancora completare la prenotazione.`,
+                        it: `Il N° ${pad(scelta.n)} è di nuovo prenotabile da tutti. Se nessuno l’ha preso, puoi ancora completare la prenotazione.`,
                         en: `N° ${pad(scelta.n)} can be booked by anyone again. If nobody has taken it, you can still complete your booking.`,
                       })}
                     </p>
@@ -1056,7 +1056,7 @@ export default function MerchPage() {
                   {receipt.mail ? (
                     <>
                       {tr({ it: `Ti abbiamo mandato la ricevuta a ${receipt.email}.`, en: `We sent the receipt to ${receipt.email}.` })}{' '}
-                      <strong>{tr({ it: 'Se non la trovi, guarda nello spam.', en: "If you can't find it, check your spam folder." })}</strong>
+                      <strong>{tr({ it: 'Se non la trovi, guarda nello spam.', en: 'If you can’t find it, check your spam folder.' })}</strong>
                     </>
                   ) : (
                     tr({ it: 'Salva questa pagina o fai uno screenshot: è la tua ricevuta.', en: 'Save this page or take a screenshot: it is your receipt.' })
