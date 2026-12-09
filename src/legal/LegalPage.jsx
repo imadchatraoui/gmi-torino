@@ -17,6 +17,17 @@ function Text({ value }) {
   ))
 }
 
+// voce di elenco "Titoletto. Resto del testo": il titoletto in grassetto, così l'elenco si scorre a colpo d'occhio
+function Item({ value }) {
+  const cut = value.indexOf('. ')
+  if (cut < 1 || cut > 40) return <Text value={value} />
+  return (
+    <>
+      <strong>{value.slice(0, cut + 1)}</strong> <Text value={value.slice(cut + 2)} />
+    </>
+  )
+}
+
 export default function LegalPage({ page }) {
   const { lang } = usePrefs()
   const tr = (v) => t(v, lang)
@@ -46,7 +57,7 @@ export default function LegalPage({ page }) {
                 <ul key={i}>
                   {b.list.map((item) => (
                     <li key={item.it}>
-                      <Text value={tr(item)} />
+                      <Item value={tr(item)} />
                     </li>
                   ))}
                 </ul>

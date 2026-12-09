@@ -61,6 +61,11 @@
   margin-top: 10px;
 }
 
+.legal__sec li strong {
+  font-weight: 600;
+  color: var(--heading);
+}
+
 .legal__sec ul {
   margin-top: 10px;
   padding: 0;
