@@ -34,6 +34,8 @@
   margin-top: 10px;
   max-width: 9em;
   font-size: clamp(2.6rem, 12.6vw, 5.2rem);
+  /* telefono in orizzontale (schermo basso): il titolo si limita anche in altezza, così sotto si legge la frase */
+  font-size: clamp(2.6rem, min(12.6vw, 17svh), 5.2rem);
   font-weight: 600;
   line-height: 1.04;
   letter-spacing: -0.04em;
