@@ -949,9 +949,14 @@ export default function MerchPage() {
                   {receipt.data ? ` · ${new Date(receipt.data).toLocaleString(lang === 'en' ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ''}
                 </p>
                 <p className="mc-cta__note">
-                  {receipt.mail
-                    ? tr({ it: `Ti abbiamo mandato la ricevuta a ${receipt.email}.`, en: `We sent the receipt to ${receipt.email}.` })
-                    : tr({ it: 'Salva questa pagina o fai uno screenshot: è la tua ricevuta.', en: 'Save this page or take a screenshot: it is your receipt.' })}
+                  {receipt.mail ? (
+                    <>
+                      {tr({ it: `Ti abbiamo mandato la ricevuta a ${receipt.email}.`, en: `We sent the receipt to ${receipt.email}.` })}{' '}
+                      <strong>{tr({ it: 'Se non la trovi, guarda nello spam.', en: "If you can't find it, check your spam folder." })}</strong>
+                    </>
+                  ) : (
+                    tr({ it: 'Salva questa pagina o fai uno screenshot: è la tua ricevuta.', en: 'Save this page or take a screenshot: it is your receipt.' })
+                  )}
                   {receipt.contatto ? tr({ it: ` Domande? ${receipt.contatto}`, en: ` Questions? ${receipt.contatto}` }) : ''}
                 </p>
                 <div className="mc-receipt__actions">

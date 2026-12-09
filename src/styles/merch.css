@@ -781,6 +781,11 @@
   color: var(--text-3);
 }
 
+.mc-cta__note strong {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
 /* ---------- tutte finite ---------- */
 .mc-soldout {
   padding: 24px 0 4px;
