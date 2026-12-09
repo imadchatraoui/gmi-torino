@@ -1,6 +1,7 @@
 // Merch GMI Torino (felpe numerate): ponte tra il sito (gmitorino.org/merch) e il foglio Google.
-//   GET  /api/merch -> { felpe: [{ n, colore, taglia, stato: 'libera'|'presa'|'no' }], prezzo, aperta, max, pagamento, contatto, demo? }
+//   GET  /api/merch -> { felpe: [{ n, colore, taglia, stato: 'libera'|'presa'|'no' }], prezzo, aperta, pagamento, contatto, demo? }
 //   POST /api/merch  { felpe: [n], nome, cognome, email, telefono, note } -> { ok, codice, ... } oppure { ok: false, errore }
+// Una felpa per prenotazione: felpe contiene un solo numero.
 // Il foglio e lo script stanno in google/merch.gs (istruzioni in google/MERCH-ISTRUZIONI.md).
 // L'indirizzo dell'app web dello script è in SCRIPT_URL qui sotto (o in MERCH_SCRIPT_URL su Vercel).
 // Senza indirizzo il sito mostra un'anteprima con felpe di esempio e non salva niente (demo: true).
@@ -13,7 +14,7 @@ const DEMO = {
   demo: true,
   aperta: true,
   prezzo: null,
-  max: 3,
+  max: 1,
   pagamento: 'Paghi alla consegna, in contanti o con Satispay.',
   contatto: 'gmitorino@gmail.com',
   felpe: Array.from({ length: 30 }, (_, i) => ({
@@ -84,9 +85,10 @@ export default async function handler(req, res) {
         telefono: clean(b.telefono, 30),
         note: clean(b.note, 300),
       }
-      if (!order.nome || !order.cognome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(order.email) || !felpe.length || felpe.length > 10) {
+      if (!order.nome || !order.cognome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(order.email) || !felpe.length) {
         return send(res, 400, { ok: false, errore: 'dati' })
       }
+      if (felpe.length > 1) return send(res, 400, { ok: false, errore: 'troppe', max: 1 }) // una felpa per prenotazione
       if (tooMany(req)) return send(res, 429, { ok: false, errore: 'troppe-richieste' })
       if (!url) {
         // anteprima: nessun foglio collegato, niente viene salvato

@@ -4,6 +4,7 @@
   max-width: 44rem;
   margin: 0 auto;
   padding: 0 var(--gutter) 128px;
+  overflow-x: clip; /* niente scorre di lato sul telefono */
 }
 
 :root[data-theme='dark'] .mc {
@@ -51,7 +52,7 @@
 
 .mc-facts {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 24px;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -145,16 +146,114 @@
 }
 
 .mc-3d {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 100%;
+  max-width: 460px;
   aspect-ratio: 1 / 1.05;
-  max-height: 62vh;
+  max-height: 62svh;
 }
 
 .mc-3d canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  opacity: 0;
   touch-action: pan-y; /* il dito in verticale continua a far scorrere la pagina */
+  cursor: grab;
+  transition: opacity 0.5s var(--ease-out);
+}
+
+.mc-3d canvas:active {
+  cursor: grabbing;
+}
+
+.mc-3d.is-ready canvas {
+  opacity: 1;
+}
+
+/* mentre il modello arriva si vede la felpa disegnata */
+.mc-3d .mc-flat {
+  width: 82%;
+}
+
+/* il dito grigio, a tratto, che va a destra e sinistra: si gira col dito */
+.mc-finger {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  display: grid;
+  place-items: center;
+  width: 128px;
+  height: 44px;
+  margin-left: -64px;
+  pointer-events: none;
+  color: #8d8a86;
+  transition: opacity 0.5s var(--ease-out);
+  animation: mc-fade 0.6s 0.3s var(--ease-out) backwards;
+}
+
+.mc-finger.is-gone {
+  opacity: 0;
+}
+
+.mc-finger__track {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  height: 0;
+  border-top: 1.5px dashed currentColor;
+  opacity: 0.55;
+}
+
+.mc-finger__track::before,
+.mc-finger__track::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  border-top: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
+}
+
+.mc-finger__track::before {
+  left: -2px;
+  transform: rotate(-45deg);
+}
+
+.mc-finger__track::after {
+  right: -2px;
+  transform: rotate(135deg);
+}
+
+.mc-finger__hand {
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin-top: 10px;
+  will-change: transform;
+}
+
+.mc-finger svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
+}
+
+@keyframes mc-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 .mc-stage__tag {
@@ -331,6 +430,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
   min-height: 48px;
   padding: 0 10px;
   border: 0;
@@ -390,9 +490,53 @@
   color: var(--heading);
 }
 
+.mc-left__head small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+/* taglia o colore finiti: messaggio chiaro e la strada per l'alternativa */
+.mc-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mc-empty p {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+/* tutte e 30 prese */
+.mc-soldout {
+  padding: 22px 18px;
+  border: 1.5px dashed var(--gold);
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.mc-soldout .mc-h2 {
+  margin-top: 0;
+}
+
+.mc-soldout p {
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
 .mc-left {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   padding: 0;
   list-style: none;
@@ -400,7 +544,7 @@
 
 @media (min-width: 560px) {
   .mc-left {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
@@ -501,12 +645,23 @@
   color: var(--text-2);
 }
 
+/* 6 per riga sul telefono (caselle grandi da toccare), 10 dove c'è spazio */
 .mc-ledger__grid {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
   padding: 0;
   list-style: none;
+}
+
+@media (min-width: 520px) {
+  .mc-ledger__grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+.mc-ledger__grid li {
+  min-width: 0;
 }
 
 .mc-cell {
@@ -514,15 +669,18 @@
   display: grid;
   place-items: center;
   width: 100%;
+  min-width: 0;
   aspect-ratio: 1;
+  padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--surface);
-  /* il colore della felpa: una riga in basso */
-  box-shadow: inset 0 -3px 0 var(--c);
+  /* il colore della felpa: una riga in basso (sul fondo scuro la nera ha un filo chiaro sopra) */
+  box-shadow: inset 0 -3px 0 var(--c), inset 0 -4px 0 var(--hood-edge);
   color: var(--heading);
-  font-size: 0.75rem;
+  font: inherit;
+  font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -590,8 +748,14 @@
 
 .mc-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+@media (max-width: 340px) {
+  .mc-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .mc-form label {
@@ -613,6 +777,7 @@
 .mc-form input:not([type='checkbox']),
 .mc-form textarea {
   width: 100%;
+  min-width: 0;
   min-height: 50px;
   padding: 12px 14px;
   border: 1px solid var(--line);
