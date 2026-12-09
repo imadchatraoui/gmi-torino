@@ -81,6 +81,15 @@ export function usePrefs() {
   return { theme: getTheme(), lang: getLang() }
 }
 
+// Titolo della scheda nella lingua scelta. Nell'HTML resta quello italiano (motori di ricerca, anteprime dei link).
+export function useDocTitle(title) {
+  const { lang } = usePrefs()
+  const text = t(title, lang)
+  useEffect(() => {
+    if (text) document.title = text
+  }, [text])
+}
+
 // Testo nella lingua corrente: t({ it: '...', en: '...' }) oppure una stringa.
 export function t(value, lang = getLang()) {
   if (value == null || typeof value === 'string') return value

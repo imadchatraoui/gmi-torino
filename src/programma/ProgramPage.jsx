@@ -3,7 +3,7 @@ import { eventById } from '../data/events'
 import { directionsUrl } from '../shared/directions'
 import { useLiveEvent } from '../shared/liveSettings'
 import Partners from '../shared/Partners'
-import { t, usePrefs } from '../shared/prefs'
+import { t, useDocTitle, usePrefs } from '../shared/prefs'
 import ShareButton from '../shared/ShareButton'
 import SiteFooter from '../shared/SiteFooter'
 import SiteHeader from '../shared/SiteHeader'
@@ -31,6 +31,7 @@ function useNow() {
 
 export default function ProgramPage() {
   const { lang } = usePrefs()
+  useDocTitle({ it: 'Programma · YMHS · GMI Torino', en: 'Programme · YMHS · GMI Torino' })
   const tr = (v) => t(v, lang)
   const ev = useLiveEvent(BASE)
   const now = useNow()

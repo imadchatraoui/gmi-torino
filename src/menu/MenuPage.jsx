@@ -5,7 +5,7 @@ import Intro from '../shared/Intro'
 import Collab from './Collab'
 import { useLiveEvent } from '../shared/liveSettings'
 import { useMenu } from '../shared/menuApi'
-import { t, usePrefs } from '../shared/prefs'
+import { t, useDocTitle, usePrefs } from '../shared/prefs'
 import Partners from '../shared/Partners'
 import ShareButton from '../shared/ShareButton'
 import SiteFooter from '../shared/SiteFooter'
@@ -85,6 +85,7 @@ function MenuWait({ menu, lang }) {
 
 export default function MenuPage() {
   const { lang } = usePrefs()
+  useDocTitle({ it: 'Il menu del pranzo · YMHS · GMI Torino', en: 'The lunch menu · YMHS · GMI Torino' })
   const ev = useLiveEvent(EVENT)
   const { note, meal, revealAt } = ev.menu
   const menu = useMenu(revealAt)

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { eventById } from '../data/events'
 import { tornClip } from '../shared/Paper'
-import { t, usePrefs } from '../shared/prefs'
+import { t, useDocTitle, usePrefs } from '../shared/prefs'
 import SiteHeader from '../shared/SiteHeader'
 import { scrollToEl } from '../shared/smoothScroll'
 
@@ -14,6 +14,7 @@ const CLIP = tornClip(57, { depth: 3, points: 30 })
 
 export default function CorpoPage() {
   const { lang } = usePrefs()
+  useDocTitle({ it: 'Il menu, per Corpo e Sunnah · GMI Torino', en: 'The menu, for Corpo e Sunnah · GMI Torino' })
   const tr = (v) => t(v, lang)
   const collab = EV.menu.collab
   const [state, setState] = useState('checking') // checking | ready | opening | open | used | error

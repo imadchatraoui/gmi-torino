@@ -1,7 +1,7 @@
 import { CONTACTS } from '../data/site'
 import SiteFooter from '../shared/SiteFooter'
 import SiteHeader from '../shared/SiteHeader'
-import { t, usePrefs } from '../shared/prefs'
+import { t, useDocTitle, usePrefs } from '../shared/prefs'
 import { PRIVACY, STORAGE, UPDATED } from './content'
 
 const PAGES = { privacy: PRIVACY }
@@ -21,6 +21,7 @@ export default function LegalPage({ page }) {
   const { lang } = usePrefs()
   const tr = (v) => t(v, lang)
   const doc = PAGES[page]
+  useDocTitle({ it: `${doc.title.it} · GMI Torino`, en: `${doc.title.en} · GMI Torino` })
   return (
     <>
       <SiteHeader page="legal" />
