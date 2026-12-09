@@ -1583,6 +1583,22 @@
   margin-top: 0;
 }
 
+/* telefono in orizzontale (schermo basso): tabellone e spazi più piccoli, così password ed «Entra» stanno nella schermata */
+@media (max-height: 500px) {
+  .mc-gate {
+    padding-top: 16px;
+    padding-bottom: 24px;
+  }
+
+  .mc-board .fl-row {
+    --fw: clamp(26px, 8.5svh, 44px);
+  }
+
+  .mc-gate__form {
+    margin-top: 20px;
+  }
+}
+
 /* ---------- movimento ---------- */
 @keyframes mc-up {
   from {
